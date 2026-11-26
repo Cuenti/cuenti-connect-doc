@@ -49,15 +49,39 @@ En REST, `POST /api/v1/restaurante/comandas` recibe `{ "items": [...] }`, con `g
 
 ## Finanzas y documentos
 
-- Un abono sin `id_comprobante_caja` crea un recibo; con ese campo aplica saldo de un anticipo existente. No ejecutes ambas variantes como si fueran equivalentes.
-- Los anticipos y abonos individuales documentados usan `fecha_registro` en `YYYY-MM-DDTHH:mm:ss`, sin zona. Los traslados, pagos agrupados, edición de medios de pago y filtros de consultas acotadas usan milisegundos Unix. Sigue el esquema de cada operación. Los IDs de empleado y sucursal son locales del ERP.
-- El REST de crear, listar y anular anticipos, anular abonos y consultar centros de costo usa `{success,data,error,request_id}`. En error, `data=null` y `error={code,message,retryable,field?}`. Conserva el formato de cada herramienta restante; la envoltura MCP es independiente del payload REST.
-- Un comprobante enriquecido `null` no revierte un pago confirmado. Consulta su ID sin repetir la escritura; no reintentes automáticamente un resultado desconocido.
+### Compra con factura del proveedor
+
+- En `documentos-crear` usa `tipoDocumento: 7`, `id_consecutivo: 1` y, para guardar el número de la factura del proveedor, `nFactura` (por ejemplo `"PROV-001"`). Para una compra ordinaria no uses el ID de FVCE ni de DSC: `1` corresponde a la compra sin consecutivo electrónico.
+- En factura de venta (`tipoDocumento: 1`), `emitir_electronicamente: 1` solicita la emisión en la misma llamada; `0` no la solicita. Comprueba `data.factura_electronica` por separado del resultado del registro. DSC usa su propio consecutivo; esta herramienta no transmite el documento soporte a la DIAN.
+- Para gasto usa `id_centro_costo` y líneas con `id_plan_cuentas` e `impuestos` con un ID válido, incluso con tarifa cero. `organizacion-centros-costo` permite consultar centros; no hay una consulta pública del plan de cuentas. No uses `impuestos` como sustituto de retenciones.
+- `id_documento` permite referenciar, por ejemplo, un pedido al crear una factura de venta; no copia el pedido ni enlaza una compra a una orden. `fecha_vencimiento` de la compra es del documento, no de un lote.
+- Para devolver mercancía de una compra usa `transacciones-notas-crear` con `es_nota_credito: 0` (nota débito interna), el `id_transacion` de la compra y las líneas originales en `objDetalleNota` con las cantidades devueltas. No emite una nota electrónica en nombre del proveedor.
+
+### Pago de una sola factura y aplicación de anticipos
+
+1. Usa [`finanzas-abonos-crear`](endpoints.md#finanzas-abonos-crear-registrar-abono-y-consultar-comprobante) con el `id_transacion` interno de la factura activa con saldo. Sin `id_comprobante_caja` crea un egreso para la compra o un recibo para la venta.
+2. Si vas a usar un anticipo existente, conserva su ID de la respuesta a `finanzas-anticipos-proveedores-crear`: `data.data.id_comprobante_caja` en MCP (`data.id_comprobante_caja` en REST). Envía ese ID en `body.id_comprobante_caja`, junto con el `id_transacion` de **una sola** factura del mismo proveedor y sucursal. Usa el banco y el medio del anticipo. Verifica que el valor no exceda la deuda ni el saldo disponible. No crees otro egreso por el mismo dinero.
+3. Envía `body.fecha_registro` como texto local con hora, p. ej. `"2026-11-24T12:00:00"`, sin `Z` ni desplazamiento. Una fecha sin hora no se acepta. Los traslados, pagos agrupados y filtros de consultas acotadas sí usan **enteros en milisegundos Unix**.
+
+En una transferencia incluida en `lstPagos` de `documentos-crear`, usa `dinero_entregado` igual a `valor` y `devuelta: 0`. En `finanzas-abonos-crear` no existen esos dos campos.
+
+### Leer el resultado y evitar duplicados
+
+| Operación | ID en la respuesta MCP |
+| --- | --- |
+| Crear documento | `data.id_transacion` |
+| Crear nota | `data.retorno` (ID de la nota) |
+| Pagar una factura o aplicar un anticipo | `data[0].id_comprobante_caja`, o `data.retorno` si el pago se confirmó pero no se obtuvo el comprobante |
+| Registrar un anticipo o agrupar pagos | `data.data.id_comprobante_caja` |
+
+Un error de validación de entrada no llega al ERP. Un timeout o un resultado desconocido **no garantiza** que el registro se haya revertido. Consulta por ID o verifica si existe en Cuenti antes de reenviar; no repitas un pago confirmado aunque falte el detalle de su comprobante.
+
+### Límites
+
+- El contrato no ofrece retenciones para compras/DSC ni pagos individuales o agrupados, adjuntos PDF, eventos DIAN de facturas recibidas ni recepción por lote con vencimiento. No presupongas que el registro de un documento cubre esos pasos.
+- Se puede distinguir al empleado de la integración usando un empleado ERP dedicado y sus credenciales autorizadas. `X-Id-Empleado` y `id_empleado` identifican al empleado local, no al usuario del portal. No se crea el usuario desde el MCP. Para pruebas de escritura, usa una empresa separada y credenciales autorizadas; los ejemplos no son credenciales de pruebas.
+- El REST de crear, listar y anular anticipos, anular abonos y consultar centros de costo usa `{success,data,error,request_id}`. En error, `data=null` y `error={code,message,retryable,field?}`. Las demás operaciones conservan su formato.
 - Para anular un documento usa `documentos-anular`, con `id_documento` de `vent_documento` y empleado local. Es una mutación sin cuerpo: el REST público usa POST y responde `ANULADO` o `YA_ESTABA_ANULADO`, no el JSON Java original. No uses la anulación de transacciones para un pedido.
-- No se publica modificación de pedidos, asociación posterior de documentos a transacciones ni asociación directa de un anticipo a un documento existente sin transacción. La referencia `lstPagos[].id_comprobante_caja` corresponde a la creación de documentos.
-- Para crear una factura de venta referenciada a un pedido usa `documentos-crear` con `body.tipoDocumento=1` y `body.id_documento` del pedido, además del cliente, detalle, consecutivo y demás campos obligatorios. No basta enviar el ID: no copia automáticamente el pedido. La nueva factura devuelve su propio `id_transacion`.
-- `emitir_electronicamente`, `bodega_destino` e `id_documento` son enteros opcionales que admiten `null`, sin mínimo; el wrapper no los agrega si se omiten. No conviertas `emitir_electronicamente` a booleano.
-- Consulta `organizacion-centros-costo` para obtener `data.items[].id_centro_costo`; su REST es `GET /api/v1/organizacion/centros-costo`, sin cuerpo, filtros ni caché. Para gasto (`tipoDocumento=7`), el documento exige `id_centro_costo` y cada línea usa `id_plan_cuentas`.
 - Los errores REST sin sobre estándar conservan `{error,message,request_id,retryable}`. Un rechazo HTTP 422 puede ampliar solo `message`: `El ERP rechazó la operación. codigo_error:1050:Producto de ejemplo sin existencia`. SQL, trazas, credenciales y mensajes inseguros no se exponen. `erp_mutation_outcome_unknown` exige consultar el estado, no repetir la escritura.
 - En terceros, `codigo_tributario: 5` significa No aplica ZZZ. Los contactos omitidos se conservan y `[]` no los elimina. Los campos aceptados no garantizan persistencia en Java de los hallazgos aún pendientes.
 

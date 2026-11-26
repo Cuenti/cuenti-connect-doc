@@ -103,6 +103,51 @@ export const McpGuide = () => (
       >
         <p className="section-index">03 / Operaciones</p>
         <h2 id="mcp-erp-use-title">Servicios y contratos ERP</h2>
+        <h3>Registrar una compra y pagar a un proveedor</h3>
+        <p>
+          Abre cada operación para ver sus ejemplos. En REST envía el JSON como
+          cuerpo de la solicitud. En MCP envía ese mismo JSON dentro de{' '}
+          <code>body</code> y añade <code>confirmation</code> en la raíz solo
+          después de aprobar el registro.
+        </p>
+        <ol>
+          <li>
+            Para una compra con factura del proveedor, usa{' '}
+            <a href="?endpoint=documentos-crear">documentos-crear</a> con{' '}
+            <code>tipoDocumento: 7</code>, <code>id_consecutivo: 1</code> y el
+            número del proveedor en <code>nFactura</code>. No uses FVCE ni DSC
+            para una compra ordinaria.
+          </li>
+          <li>
+            Para pagar una sola factura con saldo, usa{' '}
+            <a href="?endpoint=finanzas-abonos-crear">finanzas-abonos-crear</a>{' '}
+            con su <code>id_transacion</code>. Envía <code>fecha_registro</code>{' '}
+            como texto, por ejemplo <code>2026-11-24T12:00:00</code>, no solo la
+            fecha ni un número Unix.
+          </li>
+          <li>
+            Si ya registraste un anticipo, añade su{' '}
+            <code>id_comprobante_caja</code> al abono para aplicarlo a una sola
+            factura del mismo proveedor y sucursal. Para un egreso nuevo, omite
+            ese campo.
+          </li>
+        </ol>
+        <p>
+          Para pagos agrupados, traslados y búsquedas acotadas, sigue el
+          contrato de cada operación: esas fechas sí se envían en milisegundos
+          Unix. Si el resultado de un registro es desconocido, consulta si quedó
+          guardado antes de reintentar.
+        </p>
+        <p>
+          Para devolver mercancía de una compra registrada, usa{' '}
+          <a href="?endpoint=transacciones-notas-crear">
+            transacciones-notas-crear
+          </a>{' '}
+          con <code>es_nota_credito: 0</code> (nota débito interna) y los
+          detalles originales de la compra. No emite una nota electrónica en
+          nombre del proveedor.
+        </p>
+        <h3>Otras operaciones disponibles</h3>
         <ul>
           <li>
             <a href="?endpoint=finanzas-comprobantes-caja-multiples-crear">
@@ -149,6 +194,15 @@ export const McpGuide = () => (
             líneas, no consumos reales de insumos.
           </li>
         </ul>
+        <p>
+          El registro de compras no incluye retenciones, recepción por lote,
+          enlace con una orden de compra, adjuntos PDF ni eventos DIAN de
+          facturas recibidas. En una factura de venta,{' '}
+          <code>emitir_electronicamente: 1</code> solicita la emisión en la
+          misma llamada; comprueba su resultado por separado en{' '}
+          <code>factura_electronica</code>. Crear un documento soporte no lo
+          transmite a la DIAN por esta operación.
+        </p>
         <h3>Crear una comanda con IA</h3>
         <p>
           Usa <code>restaurante-comandas-crear</code> con <code>platos</code> y{' '}

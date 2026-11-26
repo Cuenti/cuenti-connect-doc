@@ -19,11 +19,16 @@ const omit = (value, hidden) =>
       )
     : value;
 
+const typeLabels = {
+  'epoch-milliseconds': 'entero (milisegundos Unix)',
+  'local-date-time': 'texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria)',
+};
+
 const constraints = (field) =>
   [
     field.description,
     field.notes,
-    field.type && `Tipo: ${field.type}`,
+    field.type && `Tipo: ${typeLabels[field.type] ?? field.type}`,
     field.type || Object.hasOwn(field, 'nullable')
       ? field.nullable
         ? 'admite null'
@@ -65,7 +70,7 @@ const fields = (schema, prefix = '') =>
     ];
   });
 
-const project = (sourceContract, route) => {
+const project = (sourceContract, route, singleRoute) => {
   const contract = publicContract(sourceContract, route);
   const translation = route.translation ?? {};
   const bodyHidden = new Set([
@@ -126,6 +131,16 @@ const project = (sourceContract, route) => {
     example.body = omit(contract.tryIt?.body ?? body.example ?? {}, bodyHidden);
   if (contract.operation === 'mutation')
     example.confirmation = `confirm:${route.routeId}`;
+  const alternatives =
+    singleRoute && example.confirmation && !path.length && !query.length
+      ? (contract.presets ?? [])
+          .filter((preset) => preset.body !== undefined)
+          .map((preset) => ({ ...preset, body: omit(preset.body, bodyHidden) }))
+          .filter(
+            (preset) =>
+              JSON.stringify(preset.body) !== JSON.stringify(example.body),
+          )
+      : [];
   return {
     ...contract,
     ...route,
@@ -134,6 +149,7 @@ const project = (sourceContract, route) => {
     body,
     params: { path, query },
     example,
+    alternatives,
   };
 };
 
@@ -236,6 +252,11 @@ const section = (endpoint, headerDefinitions) => {
     '**Ejemplo de respuesta:**',
     json(endpoint.response.example),
   );
+  for (const preset of endpoint.alternatives ?? []) {
+    blocks.push(`**Ejemplo alternativo: ${preset.title}**`);
+    if (preset.description) blocks.push(preset.description);
+    blocks.push(json({ ...endpoint.example, body: preset.body }));
+  }
   if (endpoint.response.fallbackExample)
     blocks.push(
       '**Respuesta alternativa de pago confirmado:**',
@@ -273,7 +294,13 @@ export const renderErpReference = (registry, external) => {
     registry.endpoints.map((endpoint) => [endpoint.id, endpoint]),
   );
   const endpoints = registry.routes.map((route) =>
-    project(contracts.get(route.contract), route),
+    project(
+      contracts.get(route.contract),
+      route,
+      registry.routes.every(
+        (other) => other === route || other.contract !== route.contract,
+      ),
+    ),
   );
   for (const tool of external.tools)
     endpoints.push({

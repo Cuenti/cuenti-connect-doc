@@ -30,6 +30,60 @@ test('labels the comanda items payload as REST, not as MCP arguments', () => {
   expect(text).toContain('**Respuesta REST:**');
 });
 
+test('supplier workflow examples share the REST body and add confirmation only in MCP', () => {
+  const endpoints = adaptRegistry(registry).endpoints;
+  const cases = [
+    [
+      'documentos-crear',
+      'supplier-invoice',
+      {
+        tipoDocumento: 7,
+        id_consecutivo: 1,
+        emitir_electronicamente: 0,
+        nFactura: 'PROV-001',
+      },
+    ],
+    [
+      'finanzas-abonos-crear',
+      'supplier-advance',
+      { id_comprobante_caja: 15420, fecha_registro: '2026-10-05T13:30:00' },
+    ],
+    [
+      'transacciones-notas-crear',
+      'supplier-return',
+      {
+        es_nota_credito: 0,
+        retornarDinero: false,
+        objDetalleNota: [
+          expect.objectContaining({
+            id_detalle_transacion: 78216,
+            cantidad: 1,
+          }),
+        ],
+      },
+    ],
+  ];
+  for (const [id, presetId, expected] of cases) {
+    const rest = endpoints
+      .find((endpoint) => endpoint.id === id)
+      .presets.find((preset) => preset.id === presetId);
+    expect(rest.body).toMatchObject(expected);
+    expect(rest.body).not.toHaveProperty('confirmation');
+    const alternatives = [
+      ...sections
+        .get(id)
+        .matchAll(/\*\*Ejemplo alternativo:[^\n]+\*\*.*?```json\n(.*?)\n```/gs),
+    ];
+    expect(alternatives.map(([, body]) => JSON.parse(body))).toContainEqual({
+      body: rest.body,
+      confirmation: `confirm:${id}`,
+    });
+  }
+  expect(sections.get('terceros-crear')).not.toContain(
+    '**Ejemplo alternativo:',
+  );
+});
+
 test('generated reference preserves public response parity without private routes', () => {
   const adapted = adaptRegistry(registry);
   expect(sections.size).toBe(registry.routes.length + external.tools.length);

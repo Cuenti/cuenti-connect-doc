@@ -357,7 +357,7 @@ describe('documentation application', () => {
       'bodega_destino',
       'emitir_electronicamente',
     ]) {
-      const row = screen.getByText(field).closest('tr');
+      const row = screen.getByRole('row', { name: new RegExp(`^${field} `) });
       expect(row).toHaveTextContent('entero | null');
       expect(row).not.toHaveTextContent('Mínimo:');
     }

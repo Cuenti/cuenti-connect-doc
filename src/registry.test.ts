@@ -243,7 +243,7 @@ describe('canonical documentation registry', () => {
         expect.objectContaining({
           name: 'fecha_registro',
           type: 'epoch-milliseconds',
-          typeLabel: 'milisegundos desde epoch',
+          typeLabel: 'entero (milisegundos Unix)',
         }),
         expect.objectContaining({
           name: 'id_empleado',
@@ -276,6 +276,24 @@ describe('canonical documentation registry', () => {
         expect.objectContaining({ name: 'id_cliente', type: 'integer' }),
         expect.objectContaining({ name: 'email1', type: 'string' }),
       ]),
+    );
+  });
+
+  it('keeps individual payment dates distinct from grouped payment dates', () => {
+    const field = (id: string) =>
+      findEndpoint(id)?.bodyFields.find(
+        (item) => item.name === 'fecha_registro',
+      );
+    expect(field('finanzas-abonos-crear')).toMatchObject({
+      type: 'local-date-time',
+      typeLabel: 'texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria)',
+      required: true,
+    });
+    expect(field('finanzas-anticipos-proveedores-crear')?.type).toBe(
+      'local-date-time',
+    );
+    expect(field('finanzas-comprobantes-caja-multiples-crear')?.type).toBe(
+      'epoch-milliseconds',
     );
   });
 

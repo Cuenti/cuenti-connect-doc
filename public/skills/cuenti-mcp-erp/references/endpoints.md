@@ -55,8 +55,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | Dato | Obligatorio | Valores que acepta |
 | --- | --- | --- |
 | `id_sucursal` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `fecha_desde` | Sí | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | Sí | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | Sí | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | Sí | Tipo: entero (milisegundos Unix); no admite null |
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `id_cliente` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `id_banco` | No | Tipo: integer; no admite null; mínimo: 1 |
@@ -264,8 +264,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | Dato | Obligatorio | Valores que acepta |
 | --- | --- | --- |
 | `id_sucursal` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `fecha_desde` | Sí | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | Sí | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | Sí | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | Sí | Tipo: entero (milisegundos Unix); no admite null |
 
 **Cuerpo:** opcional; object.
 
@@ -677,7 +677,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 
 ### `finanzas-abonos-crear`: Registrar abono y consultar comprobante
 
-**Para qué sirve:** Aplica un pago a una transacción existente y devuelve el comprobante de caja generado.
+**Para qué sirve:** Registra un cobro o un pago de una sola factura activa con saldo, incluida una compra a proveedor, o aplica un anticipo existente.
 
 **Método:** `POST`.
 
@@ -706,13 +706,13 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 
 | Dato | Obligatorio | Valores que acepta |
 | --- | --- | --- |
-| `id_transacion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `id_comprobante_caja` | No | Tipo: integer; no admite null; mínimo: 1 |
+| `id_transacion` | Sí | ID interno de la transacción que se paga, no el número visible de la factura.; Tipo: integer; no admite null; mínimo: 1 |
+| `id_comprobante_caja` | No | Omita el campo para un pago nuevo. Inclúyalo para aplicar un anticipo existente del mismo tercero, sucursal y sentido (ingreso o egreso); no crea un segundo comprobante.; Tipo: integer; no admite null; mínimo: 1 |
 | `id_sucursal` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
 | `id_medio_pago` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `id_empleado` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `fecha_registro` | Sí | Tipo: local-date-time; no admite null |
+| `fecha_registro` | Sí | Cadena YYYY-MM-DDTHH:mm:ss sin zona horaria, por ejemplo 2026-11-24T12:00:00. No envíe solo la fecha ni milisegundos Unix.; Tipo: texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria); no admite null |
 | `id_banco` | Sí | Tipo: integer; no admite null; mínimo: 0 |
 | `nota` | No | Tipo: string; no admite null |
 
@@ -732,7 +732,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
     "id_empleado": 1,
     "fecha_registro": "2026-10-05T13:30:00",
     "id_banco": 1,
-    "nota": "Abono remisión"
+    "nota": "Pago de compra"
   },
   "confirmation": "confirm:finanzas-abonos-crear"
 }
@@ -758,6 +758,25 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 ]
 ```
 
+**Ejemplo alternativo: Aplicar anticipo a una compra**
+
+```json
+{
+  "body": {
+    "id_transacion": 54321,
+    "id_comprobante_caja": 15420,
+    "id_sucursal": 1,
+    "valor": 50000,
+    "id_medio_pago": 1,
+    "id_empleado": 1,
+    "fecha_registro": "2026-10-05T13:30:00",
+    "id_banco": 1,
+    "nota": "Aplicar anticipo a proveedor"
+  },
+  "confirmation": "confirm:finanzas-abonos-crear"
+}
+```
+
 **Respuesta alternativa de pago confirmado:**
 
 Si falta el comprobante enriquecido, consulta por ID sin repetir la escritura.
@@ -772,16 +791,17 @@ Si falta el comprobante enriquecido, consulta por ID sin repetir la escritura.
 
 **Errores y límites**
 
-- El ERP rechaza valores superiores a la deuda, transacciones sin deuda y comprobantes duplicados; el wrapper devuelve erp_mutation_rejected sin detalles internos.
+- Una fecha sin hora es inválida. Revise body.fecha_registro y use YYYY-MM-DDTHH:mm:ss.
+- El ERP rechaza transacciones sin deuda, montos mayores al saldo y anticipos ya aplicados o sin saldo suficiente.
 - Si no se puede confirmar la escritura, no repita el POST automáticamente.
 
 **Notas**
 
-- id_transacion es el ID interno de la transacción, no necesariamente el número visible de la remisión.
+- Sin id_comprobante_caja, el pago de una compra crea un egreso; el cobro de una venta genera un recibo. No envíe es_ingreso: el sentido depende de la transacción.
+- Para aplicar el anticipo a un proveedor, use el id_comprobante_caja del anticipo con el id_transacion de una sola factura de compra. Use el banco y medio de pago del anticipo y verifique los saldos antes de confirmar. No lo distribuya entre facturas.
 - id_sucursal es obligatorio dentro del body; el header X-Auth-Token-sucursal no lo sustituye.
-- Un abono parcial conserva el saldo pendiente; el pago total depende de la deuda validada por Java.
-- La consulta del comprobante conserva la autorización y los headers de empresa, sucursal, empleado y zona horaria; no usa cache.
-- Si el comprobante no está disponible, el pago sigue confirmado. Consulte posteriormente el comprobante con el ID de retorno, sin repetir el abono.
+- Un abono parcial conserva el saldo pendiente. La operación no tiene campos para registrar retenciones ni para dinero_entregado o devuelta.
+- El ID está en [0].id_comprobante_caja (MCP: data[0].id_comprobante_caja). Si no se pudo consultar el comprobante tras confirmar el abono, el ID está en retorno (MCP: data.retorno): no repita el pago.
 - Los IDs de efectivo, caja y empleado corresponden a los catálogos de la empresa; los valores del ejemplo no son universales.
 
 ### `finanzas-anticipos-crear`: Registrar anticipo de cliente
@@ -823,7 +843,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
 | `es_ingreso` | Sí | Tipo: integer; no admite null; valores: `1` |
 | `nota` | Sí | Tipo: string; no admite null; patrón: `\S` |
-| `fecha_registro` | Sí | Tipo: local-date-time; no admite null |
+| `fecha_registro` | Sí | Tipo: texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria); no admite null |
 | `id_centro_costo` | No | Tipo: integer; no admite null; mínimo: 1 |
 
 **Ejemplo de argumentos:**
@@ -1008,7 +1028,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `id_empleado` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
 | `nota` | Sí | Tipo: string; no admite null; patrón: `\S` |
-| `fecha_registro` | Sí | Tipo: local-date-time; no admite null |
+| `fecha_registro` | Sí | Tipo: texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria); no admite null |
 | `observacion` | No | Tipo: string; no admite null |
 
 **Ejemplo de argumentos:**
@@ -1089,7 +1109,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `id_empleado` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
 | `nota` | Sí | Tipo: string; no admite null; patrón: `\S` |
-| `fecha_registro` | Sí | Tipo: local-date-time; no admite null |
+| `fecha_registro` | Sí | Tipo: texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria); no admite null |
 | `observacion` | No | Tipo: string; no admite null |
 
 **Ejemplo de argumentos:**
@@ -1237,8 +1257,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null |
 | `id_sucursal` | No | Tipo: integer; no admite null |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `vencida` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 
 **Cuerpo:** obligatorio; object.
@@ -1378,8 +1398,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null |
 | `id_sucursal` | No | Tipo: integer; no admite null |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `vencida` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 
 **Cuerpo:** obligatorio; object.
@@ -1519,8 +1539,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null |
 | `id_sucursal` | No | Tipo: integer; no admite null |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `vencida` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 
 **Cuerpo:** obligatorio; object.
@@ -1627,8 +1647,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null |
 | `id_sucursal` | No | Tipo: integer; no admite null |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `vencida` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 
 **Cuerpo:** obligatorio; object.
@@ -1735,7 +1755,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `id_comprobante_caja` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
 | `id_banco` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
 | `id_medio_pago` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
-| `fecha_registro` | Sí | Tipo: epoch-milliseconds; no admite null; mínimo: 1; máximo: 253402300799999 |
+| `fecha_registro` | Sí | Tipo: entero (milisegundos Unix); no admite null; mínimo: 1; máximo: 253402300799999 |
 | `nota` | Sí | Tipo: string; no admite null |
 | `digitos` | Sí | Tipo: string; no admite null |
 | `boucher` | Sí | Tipo: string; no admite null |
@@ -1810,7 +1830,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `id_banco_origen` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
 | `id_banco_destino` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
-| `fecha_registro` | Sí | Tipo: epoch-milliseconds; no admite null; mínimo: 1; máximo: 253402300799999 |
+| `fecha_registro` | Sí | Tipo: entero (milisegundos Unix); no admite null; mínimo: 1; máximo: 253402300799999 |
 | `nota` | Sí | Tipo: string; no admite null |
 | `id_centro_costo` | Sí | Tipo: integer; no admite null; mínimo: 0; máximo: 2147483647 |
 
@@ -1884,7 +1904,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `es_ingreso` | Sí | Tipo: integer; no admite null; valores: `0`, `1` |
 | `id_banco` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
 | `id_medio_pago` | Sí | Tipo: integer; no admite null; mínimo: 1; máximo: 2147483647 |
-| `fecha_registro` | Sí | Tipo: epoch-milliseconds; no admite null; mínimo: 1; máximo: 253402300799999 |
+| `fecha_registro` | Sí | Tipo: entero (milisegundos Unix); no admite null; mínimo: 1; máximo: 253402300799999 |
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
 | `nota` | Sí | Tipo: string; no admite null |
 | `boucher` | No | Tipo: string; no admite null |
@@ -1947,7 +1967,7 @@ Este REST usa `{success,data,error,request_id}`. En error, `data=null` y `error=
 
 ### `finanzas-anticipos-proveedores-crear`: Registrar anticipo a proveedor
 
-**Para qué sirve:** Registra un anticipo entregado al proveedor como egreso; id_cliente identifica al tercero. No lo aplica a una factura.
+**Para qué sirve:** Registra un anticipo entregado al proveedor como egreso; id_cliente identifica al proveedor. Conserve data.id_comprobante_caja de la respuesta REST (data.data.id_comprobante_caja en MCP) para aplicarlo después con finanzas-abonos-crear a una sola factura de compra.
 
 **Método:** `POST`.
 
@@ -1983,7 +2003,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `id_banco` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `valor` | Sí | Tipo: number; no admite null; mayor que: 0 |
 | `nota` | Sí | Tipo: string; no admite null; patrón: `\S` |
-| `fecha_registro` | Sí | Tipo: local-date-time; no admite null |
+| `fecha_registro` | Sí | Tipo: texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria); no admite null |
 | `id_centro_costo` | No | Tipo: integer; no admite null; mínimo: 1 |
 
 **Ejemplo de argumentos:**
@@ -2087,8 +2107,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | --- | --- | --- |
 | `id_producto` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `id_sucursal` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `fecha_desde` | Sí | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | Sí | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | Sí | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | Sí | Tipo: entero (milisegundos Unix); no admite null |
 
 **Cuerpo:** opcional; object.
 
@@ -2289,7 +2309,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `id_bodega` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `id_producto` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `id_empleado` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `fecha_registro` | Sí | Tipo: epoch-milliseconds; no admite null |
+| `fecha_registro` | Sí | Tipo: entero (milisegundos Unix); no admite null |
 | `id_centro_costo` | No | Tipo: integer; no admite null; mínimo: 1 |
 
 **Reglas del cuerpo**
@@ -2394,12 +2414,12 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_activo` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `pago_realizado` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | Sí | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | Sí | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | Sí | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | Sí | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `ultimo_id` | No | Tipo: integer; no admite null |
-| `ultima_fecha` | No | Tipo: epoch-milliseconds; no admite null |
+| `ultima_fecha` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -2741,8 +2761,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_devolucion` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -3159,8 +3179,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_devolucion` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -3585,8 +3605,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_devolucion` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -4011,8 +4031,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_devolucion` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -4437,8 +4457,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_devolucion` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -4855,19 +4875,20 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | --- | --- | --- |
 | `tipoDocumento` | Sí | Códigos documentados: 1 factura de venta, 4 pedido, 5 cotización, 6 otros ingresos, 7 compra o gasto, 8 despacho, 9 remisión. Es una lista de referencia, no un catálogo exhaustivo de J4.; Tipo: integer; no admite null |
 | `type_match_producto` | Sí | Tipo: integer; no admite null; valores: `1`, `2`, `3`; predeterminado: 1 |
-| `id_consecutivo` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `emitir_electronicamente` | No | Indicador de emisión electrónica enviado al ERP.; Tipo: integer; admite null |
+| `id_consecutivo` | Sí | Para compra o gasto con factura del proveedor (tipoDocumento=7), envíe 1 para registrar sin consecutivo electrónico. No use el consecutivo FVCE ni DSC para ese caso.; Tipo: integer; no admite null; mínimo: 1 |
+| `emitir_electronicamente` | No | Para factura de venta (tipoDocumento=1), envíe 1 para solicitar la emisión en esta llamada o 0 para no solicitarla. No selecciona el consecutivo ni activa la transmisión de un documento soporte.; Tipo: integer; admite null |
+| `nFactura` | No | Número de la factura del proveedor (incluya su prefijo si lo tiene). Se usa para compra o gasto tipoDocumento=7; no es el consecutivo de Cuenti.; Tipo: string; no admite null |
 | `codigo_unico` | Sí | Conserva ceros iniciales y no se normaliza.; Tipo: string; no admite null; patrón: `^[0-9]{1,50}$` |
 | `nota` | Sí | Tipo: string; no admite null |
 | `observacion` | Sí | Tipo: string; no admite null |
 | `id_sucursal` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `id_bodega` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `bodega_destino` | No | ID de la bodega de destino o sucursal de producción.; Tipo: integer; admite null |
-| `id_documento` | No | ID del documento que se referencia, por ejemplo un pedido al crear una factura.; Tipo: integer; admite null |
+| `id_documento` | No | Referencia para una factura de venta (1) o remisión (9). No enlaza una compra (7) con la orden de compra.; Tipo: integer; admite null |
 | `id_vendedor` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `id_empleado` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `fecha_registro` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_vencimiento` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_registro` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_vencimiento` | No | Vencimiento del documento o de la obligación; no es el vencimiento de un lote.; Tipo: entero (milisegundos Unix); no admite null |
 | `id_centro_costo` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `objClienteMini` | Sí | Tipo: object; no admite null |
 | `objClienteMini.id_cliente` | Sí | Tipo: integer; no admite null |
@@ -4903,8 +4924,8 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `lstPagos[].valor` | Sí | Tipo: number; no admite null; mínimo: 0 |
 | `lstPagos[].boucher` | Sí | Tipo: string; no admite null |
 | `lstPagos[].digitos` | Sí | Tipo: string; no admite null |
-| `lstPagos[].devuelta` | Sí | Tipo: number; no admite null; mínimo: 0 |
-| `lstPagos[].dinero_entregado` | Sí | Tipo: number; no admite null; mínimo: 0 |
+| `lstPagos[].devuelta` | Sí | Cambio en efectivo. Use 0 para una transferencia.; Tipo: number; no admite null; mínimo: 0 |
+| `lstPagos[].dinero_entregado` | Sí | Para una transferencia sin cambio, use el mismo importe que valor.; Tipo: number; no admite null; mínimo: 0 |
 | `lstPagos[].nota` | Sí | Tipo: string; no admite null |
 | `impuestos` | No | Tipo: object; no admite null |
 | `impuestos.id_impuesto` | Sí | Tipo: integer; no admite null; mínimo: 1 |
@@ -4915,13 +4936,15 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 
 - Una solicitud contiene un solo documento.
 - tipoDocumento determina qué se crea: 1 factura de venta, 4 pedido, 5 cotización, 6 otros ingresos, 7 compra o gasto, 8 despacho y 9 remisión. No confunda este código con id_consecutivo.
-- Esta operación cubre transacciones como facturas, compras y remisiones, y documentos comerciales como órdenes de compra, cotizaciones y despachos.
+- La orden de compra (23) es un documento separado. La API no publica un flujo de recepción con lotes y vencimientos ni de enlace de la compra (7) a la orden.
 - objDetalle.total es el total de la línea; Cuenti registra internamente el precio unitario.
 - cambiar_precio_compra=true actualiza el costo unitario y false conserva el costo actual.
 - type_match_producto=1 usa id_producto, 2 usa code como SKU y 3 usa code como código de barras.
-- emitir_electronicamente, bodega_destino e id_documento son opcionales, aceptan enteros sin mínimo o null y se reenvían sin cambios; si se omiten, el wrapper no los agrega.
+- emitir_electronicamente, bodega_destino e id_documento son opcionales y admiten enteros o null.
 - Para gasto (7), use type_match_producto=1, id_plan_cuentas en cada detalle e id_centro_costo en el documento. Para otros ingresos (6) con concepto, use type_match_producto=1 e id_plan_cuentas en cada detalle, sin identificadores de producto; incluya el cobro en lstPagos si corresponde.
-- Si el detalle usa id_plan_cuentas en lugar de un producto, J4 exige un objeto impuestos con un id_impuesto válido, incluso si el concepto no causa impuesto. Consulte los impuestos de su empresa; no copie el ID de otra empresa.
+- Si el detalle usa id_plan_cuentas en lugar de un producto, debe incluir impuestos con un id_impuesto válido de su empresa, incluso si el concepto no causa impuesto. No use impuestos para representar retenciones: la operación no expone campos para registrarlas.
+- Para un documento soporte electrónico, no use el consecutivo de una compra ordinaria: la numeración DSC depende del consecutivo configurado para ese propósito. Esta llamada no transmite el DSC a la DIAN.
+- Esta operación no admite archivos adjuntos ni registra acuse, recibo o aceptación de una factura de proveedor.
 
 Los elementos de `objDetalle` admiten campos adicionales; los demás objetos conservan sus campos declarados.
 
@@ -4971,7 +4994,7 @@ Los elementos de `objDetalle` admiten campos adicionales; los demás objetos con
 }
 ```
 
-**Respuesta esperada:** Mensaje { type: integer, message: string, retorno: string, id_transacion: integer, url_interna: string, url_externa: string }.
+**Respuesta esperada:** Mensaje { type: integer, message: string, retorno: string, id_transacion: integer, url_interna?: string, url_externa?: string, factura_electronica?: object }.
 
 **Ejemplo de respuesta:**
 
@@ -4986,18 +5009,66 @@ Los elementos de `objDetalle` admiten campos adicionales; los demás objetos con
 }
 ```
 
+**Ejemplo alternativo: Compra ordinaria con factura del proveedor**
+
+```json
+{
+  "body": {
+    "tipoDocumento": 7,
+    "type_match_producto": 1,
+    "id_consecutivo": 1,
+    "emitir_electronicamente": 0,
+    "nFactura": "PROV-001",
+    "codigo_unico": "002",
+    "nota": "",
+    "observacion": "",
+    "id_sucursal": 1,
+    "id_bodega": 1,
+    "id_vendedor": 1,
+    "id_empleado": 1,
+    "objClienteMini": {
+      "id_cliente": 1234,
+      "nombre_cliente": "Proveedor de ejemplo",
+      "identificacion": "",
+      "telefono1": "",
+      "telefono2": "",
+      "email1": "",
+      "direccion": "",
+      "id_tipo_persona": 1,
+      "es_cliente": 0,
+      "es_proveedor": 1,
+      "departamento": "",
+      "pais": "",
+      "ciudad": "",
+      "zona": ""
+    },
+    "objDetalle": [
+      {
+        "cantidad": 1,
+        "descripcion": "Materia prima",
+        "total": 29800,
+        "cambiar_precio_compra": false,
+        "id_producto": 25
+      }
+    ],
+    "lstPagos": []
+  },
+  "confirmation": "confirm:documentos-crear"
+}
+```
+
 **Errores y límites**
 
 - codigo_unico debe ser un string de 1 a 50 dígitos y conserva ceros iniciales.
 - No mezcle detalles de inventario y gasto en el mismo documento.
 - retorno es opaco y no debe analizarse.
-- No se reintentan automáticamente documentos sin idempotencia comprobada.
+- Ante un timeout o un resultado de escritura desconocido, verifique si el documento quedó registrado antes de reintentar. Un error en la emisión electrónica no revierte por sí solo el documento creado.
 
 **Notas**
 
 - lstPagos vacío representa una operación a crédito.
 - Los campos sin información de objClienteMini se envían como string vacío.
-- La respuesta exitosa incluye siempre id_transacion, url_interna y url_externa.
+- type=1 confirma el registro; id_transacion es el ID interno (en MCP, data.id_transacion). Si se solicitó emisión de una factura de venta, revise factura_electronica por separado: guardar no equivale a aceptación de la DIAN.
 
 ### `transacciones-anular`: Anular transacción
 
@@ -5215,6 +5286,38 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 }
 ```
 
+**Ejemplo alternativo: Devolver mercancía al proveedor (nota débito interna)**
+
+Use los IDs y precios de las líneas originales de la compra. El ejemplo devuelve una unidad, sin solicitar una devolución de dinero.
+
+```json
+{
+  "body": {
+    "id_transacion": 54321,
+    "es_nota_credito": 0,
+    "valor": 14900,
+    "id_empleado": 1,
+    "id_cliente": 1234,
+    "id_sucursal": 1,
+    "nota": "Devolución de una unidad al proveedor",
+    "madificoSaldo": 1,
+    "retornarDinero": false,
+    "objDetalleNota": [
+      {
+        "id_detalle_transacion": 78216,
+        "id_producto": 25,
+        "id_producto_sucursal": 712,
+        "cantidad": 1,
+        "precio_venta": 14900,
+        "total": 14900,
+        "descripcion": "Materia prima"
+      }
+    ]
+  },
+  "confirmation": "confirm:transacciones-notas-crear"
+}
+```
+
 **Errores y límites**
 
 - type=0 rechaza la creación sin invalidar caché.
@@ -5223,7 +5326,8 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 **Notas**
 
 - es_nota_credito=1 crea crédito; 0 crea débito.
-- id_cliente, id_sucursal, madificoSaldo y retornarDinero son opcionales; Java obtiene la sucursal de la transacción padre.
+- Para devolver mercancía de una compra registrada, use la nota débito interna (es_nota_credito=0), el id_transacion de la compra y las líneas originales en objDetalleNota con la cantidad que devuelve. Una lista vacía no devuelve inventario. No emite una nota electrónica en nombre del proveedor.
+- id_cliente, id_sucursal, madificoSaldo y retornarDinero son opcionales; la sucursal se obtiene de la transacción original.
 - Conserva la grafía nativa madificoSaldo: 1 afecta el saldo pendiente; 0 no lo modifica.
 - retornarDinero=true solicita devolución física en caja según reglas del ERP.
 - objDetalleNota es obligatorio y admite [] para ajustes exclusivamente financieros; nunca envíe null.
@@ -5339,8 +5443,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -5463,8 +5567,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -5638,8 +5742,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
 | `es_ingreso` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -5760,12 +5864,12 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_activo` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `pago_realizado` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `ultimo_id` | No | Tipo: integer; no admite null |
-| `ultima_fecha` | No | Tipo: epoch-milliseconds; no admite null |
+| `ultima_fecha` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -6095,12 +6199,12 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_activo` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `pago_realizado` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `ultimo_id` | No | Tipo: integer; no admite null |
-| `ultima_fecha` | No | Tipo: epoch-milliseconds; no admite null |
+| `ultima_fecha` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -6430,12 +6534,12 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `es_nula` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `es_activo` | No | Tipo: integer; no admite null; valores: `0`, `1` |
 | `pago_realizado` | No | Tipo: integer; no admite null; valores: `0`, `1` |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_documento_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_documento_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `ultimo_id` | No | Tipo: integer; no admite null |
-| `ultima_fecha` | No | Tipo: epoch-milliseconds; no admite null |
+| `ultima_fecha` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -6755,8 +6859,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `id_sucursal` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -6883,8 +6987,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `id_sucursal` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -7056,8 +7160,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_vendedor` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `id_sucursal` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `tipo_documento` | No | Tipo: integer-list; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `total_desde` | No | Tipo: number; no admite null |
 | `total_hasta` | No | Tipo: number; no admite null |
 | `subtotal_desde` | No | Tipo: number; no admite null |
@@ -9251,8 +9355,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `estado` | No | Tipo: integer; no admite null |
 | `id_cocina` | No | Tipo: integer; no admite null |
 | `id_empleado` | No | Tipo: integer; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 
 **Cuerpo:** opcional; object.
 
@@ -9483,8 +9587,8 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 | `id_sucursal` | No | Tipo: integer; no admite null; mínimo: 1; predeterminado: 1 |
 | `id_empleado` | No | Tipo: integer; no admite null |
 | `mesa` | No | Tipo: integer; no admite null |
-| `fecha_desde` | No | Tipo: epoch-milliseconds; no admite null |
-| `fecha_hasta` | No | Tipo: epoch-milliseconds; no admite null |
+| `fecha_desde` | No | Tipo: entero (milisegundos Unix); no admite null |
+| `fecha_hasta` | No | Tipo: entero (milisegundos Unix); no admite null |
 
 **Cuerpo:** opcional; object.
 

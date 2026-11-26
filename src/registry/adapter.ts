@@ -246,9 +246,8 @@ const normalizeParameter = (value: unknown): ParameterSpec => {
     array: 'arreglo',
     object: 'objeto',
     'integer-list': 'lista de enteros',
-    'epoch-milliseconds': 'milisegundos desde epoch',
-    'local-date-time':
-      'fecha y hora local (YYYY-MM-DDTHH:mm:ss, sin zona horaria ni epoch)',
+    'epoch-milliseconds': 'entero (milisegundos Unix)',
+    'local-date-time': 'texto (YYYY-MM-DDTHH:mm:ss, sin zona horaria)',
   };
   const ruleLabels: Record<string, string> = {
     partial: 'Coincidencia parcial.',
