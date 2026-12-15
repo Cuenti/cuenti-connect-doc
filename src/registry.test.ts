@@ -45,6 +45,7 @@ describe('canonical documentation registry', () => {
         'GET /api/v1/catalogo/marcas',
         'GET /api/v1/catalogo/marcas/{id_marca}',
         'POST /api/v1/inventario/conteos',
+        'POST /api/v1/inventario/traslados',
         'POST /api/v1/terceros/busquedas',
         'POST /api/v1/terceros',
         'PUT /api/v1/terceros/{id_tercero}',
@@ -80,7 +81,7 @@ describe('canonical documentation registry', () => {
         'GET /api/v1/restaurante/mesas-ocupadas',
       ]),
     );
-    expect(tuples).toHaveLength(60);
+    expect(tuples).toHaveLength(61);
     expect(tuples.every((tuple) => tuple.includes('/api/v1/'))).toBe(true);
     expect(JSON.stringify(registry)).not.toContain('/jServerj4ErpPro');
     expect(
@@ -89,7 +90,7 @@ describe('canonical documentation registry', () => {
   });
 
   it('keeps the public query and mutation split', () => {
-    expect(registry.endpoints).toHaveLength(60);
+    expect(registry.endpoints).toHaveLength(61);
     expect(
       new Set(registry.endpoints.map((endpoint) => endpoint.category)),
     ).toEqual(new Set(categories));
@@ -97,13 +98,13 @@ describe('canonical documentation registry', () => {
       registry.endpoints.filter(
         (endpoint) => endpoint.cache.mode === 'cacheable',
       ),
-    ).toHaveLength(33);
+    ).toHaveLength(39);
     expect(
       registry.endpoints.filter((endpoint) => endpoint.kind === 'mutation'),
-    ).toHaveLength(20);
+    ).toHaveLength(21);
     expect(
       registry.endpoints.filter((endpoint) => endpoint.cache.mode === 'bypass'),
-    ).toHaveLength(27);
+    ).toHaveLength(22);
   });
 
   it('keeps the flat public service distribution', () => {
@@ -116,7 +117,7 @@ describe('canonical documentation registry', () => {
     );
     expect(counts).toEqual({
       Catálogo: 7,
-      Inventario: 2,
+      Inventario: 3,
       Terceros: 3,
       'Transacciones y documentos': 20,
       Impuestos: 2,

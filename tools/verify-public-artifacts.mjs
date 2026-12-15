@@ -30,6 +30,7 @@ if (
 
 if (values['source-registry'] !== undefined) {
   const canonical = JSON.parse(readFileSync(values['source-registry'], 'utf8'));
+  delete canonical.privateAppRoutes;
   if (!isDeepStrictEqual(erpRegistry, canonical)) {
     throw new Error(
       'El registro ERP local no coincide con la fuente canónica.',

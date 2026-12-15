@@ -121,7 +121,7 @@ describe('documentation application', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole('heading', { name: '60 operaciones' }),
+      screen.getByRole('heading', { name: '61 operaciones' }),
     ).toBeVisible();
   });
 

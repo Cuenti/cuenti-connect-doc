@@ -1,6 +1,9 @@
 // Project public documentation without changing the shared canonical contract.
 export const publicContract = (source, route) => {
   const contract = structuredClone(source);
+  if (route.cacheTTLSeconds !== undefined) {
+    contract.cache.ttlSeconds = route.cacheTTLSeconds;
+  }
   const omitted = new Set(route.translation?.omitBodyFields ?? []);
   if (omitted.size) {
     const visible = (entry) => !omitted.has(entry?.name ?? entry);
@@ -55,7 +58,7 @@ export const publicContract = (source, route) => {
     contract.notes = [
       ...(contract.notes ?? []),
       `Fechas epoch-milliseconds obligatorias y ordenadas (fecha_desde <= fecha_hasta); máximo ${bounded.maxWindowDays} días.`,
-      'Consulta de solo lectura: no requiere confirmación. Cache bypass; Cache-Control: no-store.',
+      `Consulta de solo lectura: no requiere confirmación. Caché interna de ${contract.cache.ttlSeconds} segundos. El cliente recibe Cache-Control: no-store.`,
       'Fechas de salida en epoch-milliseconds; las relaciones ausentes conservan null.',
       ...(contract.dateGranularity === 'local-day'
         ? [

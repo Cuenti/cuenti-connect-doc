@@ -144,11 +144,16 @@
     },
     {
       "events": [
-        "send_invoice",
+        "send_invoice"
+      ],
+      "tags": []
+    },
+    {
+      "events": [
         "cost_center_create",
         "cost_center_update"
       ],
-      "tags": []
+      "tags": ["tenant:{empresa}:cost-centers"]
     }
   ],
   "endpoints": [
@@ -161,9 +166,7 @@
       "method": "GET",
       "path": "/jServerj4ErpPro/com/j4ErpPro/server/transacion/conciliacion_pagos/consultarRecibosCaja/{id_sucursal}/{es_ingreso}/{fecha1}/{fecha2}/{id_medio_pago}/{tipo_documento}/{fechaReciboCaja}/{tipo_recibo}/{es_anticipo}/{es_detallado}",
       "operation": "query",
-      "cache": {
-        "policy": "bypass"
-      },
+      "cache": {"policy": "cache", "ttlSeconds": 60, "domain": "cash-receipts", "tags": ["tenant:{empresa}:transactions", "tenant:{empresa}:master-banks"]},
       "invalidates": [],
       "requiredHeaders": [
         "Content-Type",
@@ -371,9 +374,7 @@
       "method": "GET",
       "path": "/jServerj4ErpPro/com/j4ErpPro/server/adm/banco_movimiento/consultarMovimientoBanco_idBanco/{id_banco}/{id_sucursal}/{fecha1}/{fecha2}",
       "operation": "query",
-      "cache": {
-        "policy": "bypass"
-      },
+      "cache": {"policy": "cache", "ttlSeconds": 60, "domain": "bank-movements", "tags": ["tenant:{empresa}:transactions", "tenant:{empresa}:master-banks"]},
       "invalidates": [],
       "requiredHeaders": [
         "Content-Type",
@@ -541,9 +542,7 @@
       "method": "GET",
       "path": "/jServerj4ErpPro/com/j4ErpPro/server/inv/movimiento/consultarMovimientosDetalle/{fecha1}/{fecha2}/{id_sucursal}/{id_producto}/{fecha_registro_factura}",
       "operation": "query",
-      "cache": {
-        "policy": "bypass"
-      },
+      "cache": {"policy": "cache", "ttlSeconds": 60, "domain": "inventory", "tags": ["tenant:{empresa}:inventory", "tenant:{empresa}:products", "tenant:{empresa}:transactions"]},
       "invalidates": [],
       "requiredHeaders": [
         "Content-Type",
@@ -704,6 +703,8 @@
         "policy": "cache",
         "domain": "products",
         "ttlSeconds": 120,
+        "activeCatalogPageTTLSeconds": 1200,
+        "activeCatalog200TTLSeconds": 360,
         "tags": [
           "tenant:{empresa}:products",
           "tenant:{empresa}:branch:{id_sucursal}:products"
@@ -1659,6 +1660,69 @@
         ]
       },
       "summary": "Consulta clientes y proveedores usando filtros como nombre, documento, teléfono o correo."
+    },
+    {
+      "id": "trasladoInventario",
+      "title": "Crear traslado de inventario",
+      "summary": "Traslada productos sin lote de una bodega a otra en una sola operación.",
+      "category": "Inventario",
+      "method": "POST",
+      "path": "/jServerj4ErpPro/com/j4ErpPro/server/inv/movimiento/trasladoInventario",
+      "operation": "mutation",
+      "cache": {"policy": "bypass", "domain": "inventory", "tags": []},
+      "invalidates": [
+        {"domain": "products", "scope": "tenant", "tags": ["tenant:{empresa}:products"]},
+        {"domain": "inventory", "scope": "tenant", "tags": ["tenant:{empresa}:inventory"]}
+      ],
+      "requiredHeaders": ["Content-Type", "Authorization", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm"],
+      "params": {"path": [], "query": []},
+      "body": {
+        "type": "object",
+        "required": true,
+        "fields": [
+          {"name": "sucursalOrigen", "type": "integer", "required": true, "minimum": 1},
+          {"name": "sucursalDestino", "type": "integer", "required": true, "minimum": 1},
+          {"name": "id_empleado", "type": "integer", "required": true, "minimum": 1},
+          {"name": "nota", "type": "string", "required": false},
+          {"name": "lstProductoTraslado", "type": "array", "required": true, "minimumItems": 1, "maximumItems": 100, "items": {"type": "object", "fields": [
+            {"name": "idProducto", "type": "integer", "required": true, "minimum": 1},
+            {"name": "cantidad", "type": "number", "required": true, "minimum": 0.0001, "maximum": 999999999.9999}
+          ]}}
+        ],
+        "example": {"sucursalOrigen": 2, "sucursalDestino": 1, "id_empleado": 1, "nota": "Traslado entre bodegas", "lstProductoTraslado": [{"idProducto": 100, "cantidad": 5}]}
+      },
+      "expectedCollection": null,
+      "response": {
+        "shape": "Mensaje { type: integer, message: string, retorno?: string }",
+        "successWhen": {"type": 1, "message": "save"},
+        "example": {"type": 1, "message": "save", "retorno": "101,102,103,4"}
+      },
+      "presets": [],
+      "errors": ["No se reintenta una escritura cuyo resultado no se pudo confirmar."],
+      "notes": ["No requiere token de sesión ERP. Un ID de usuario enviado por el cliente no concede permiso de stock negativo. Las validaciones de existencia y stock son de J4."],
+      "tryIt": {"enabled": false, "proxyOnly": true},
+      "cost": {"tier": "high", "factors": ["Una escritura transaccional para todas las líneas."]}
+    },
+    {
+      "id": "consultarDatosSucursalAgrupada",
+      "internal": true,
+      "title": "Comprobar elegibilidad de un producto para traslado",
+      "category": "Inventario",
+      "method": "GET",
+      "path": "/jServerj4ErpPro/com/j4ErpPro/server/inv/producto/consultarDatosSucursalAgrupada/{id_producto}",
+      "operation": "query",
+      "cache": {"policy": "bypass", "domain": "inventory", "tags": []},
+      "invalidates": [],
+      "requiredHeaders": ["Content-Type", "Authorization", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm"],
+      "params": {"path": [{"name": "id_producto", "type": "integer", "minimum": 1, "required": true}], "query": []},
+      "body": {"type": "none", "required": false, "example": null},
+      "expectedCollection": null,
+      "response": {"shape": "Objeto privado con bases y consulta; no se devuelve al cliente", "example": {"bases": [{"maneja_lote": 0, "es_servicio": 0}], "consulta": [{"id_sucursal": 1, "es_activo": 1}]}},
+      "presets": [],
+      "errors": [],
+      "notes": ["Una lectura fallida impide el traslado."],
+      "tryIt": {"enabled": false, "proxyOnly": true},
+      "cost": {"tier": "low", "factors": ["Consulta interna por id sin caché."]}
     },
     {
       "id": "consultarClienteId",
@@ -2744,7 +2808,7 @@
       "method": "GET",
       "path": "/jServerj4ErpPro/com/j4ErpPro/server/inv/centro_costo/consultarCentro_costo2/1",
       "operation": "query",
-      "cache": {"policy": "bypass", "domain": "cost-centers", "tags": []},
+      "cache": {"policy": "cache", "ttlSeconds": 60, "domain": "cost-centers", "tags": ["tenant:{empresa}:cost-centers"]},
       "invalidates": [],
       "requiredHeaders": ["X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"],
       "params": {"path": [], "query": []},
@@ -2758,9 +2822,9 @@
       },
       "presets": [],
       "errors": ["Los rechazos, errores técnicos y respuestas inválidas del ERP usan errores controlados sin detalles internos."],
-      "notes": ["Conserva literalmente el sufijo /1 de la consulta ERP; la ruta pública no expone un selector para él.", "Una lista vacía es una consulta exitosa con data.items=[].", "Omite caché y conserva los campos de cada centro de costo sin reinterpretarlos."],
+      "notes": ["Conserva literalmente el sufijo /1 de la consulta ERP; la ruta pública no expone un selector para él.", "Una lista vacía es una consulta exitosa con data.items=[].", "Conserva los campos de cada centro de costo sin reinterpretarlos."],
       "tryIt": {"enabled": true, "proxyOnly": true, "query": {}, "body": null},
-      "cost": {"tier": "low", "factors": ["Consulta de centros de costo sin caché"]}
+      "cost": {"tier": "low", "factors": ["Consulta de centros de costo"]}
     },
     {
       "id": "buscarSucursales",
@@ -6136,6 +6200,7 @@
             "name": "lstPagos",
             "type": "array",
             "required": true,
+            "description": "Envíe [] para crédito sin pago inicial. Para pagar la factura completa, la suma de los valores de todos los pagos debe cubrir exactamente el total. Para un abono parcial, indique solo lo pagado.",
             "items": {
               "type": "object",
               "fields": [
@@ -6150,18 +6215,21 @@
                   "name": "id_medio_pago",
                   "type": "integer",
                   "required": true,
+                  "description": "Cómo se paga, por ejemplo, efectivo o transferencia. Consulte POST /api/v1/finanzas/medios-pago/busquedas para obtener el ID de la empresa.",
                   "minimum": 1
                 },
                 {
                   "name": "id_banco",
                   "type": "integer",
                   "required": true,
+                  "description": "Caja o cuenta donde se registra el pago. Es obligatorio incluso en efectivo. El 1 del ejemplo solo corresponde a Caja General si así figura en su empresa. Consulte POST /api/v1/finanzas/bancos/busquedas por sucursal.",
                   "minimum": 0
                 },
                 {
                   "name": "valor",
                   "type": "number",
                   "required": true,
+                  "description": "Importe aplicado a la factura con este medio. Si recibe 12000 en efectivo y devuelve 2000, envíe valor=10000, dinero_entregado=12000 y devuelta=2000.",
                   "minimum": 0
                 },
                 {
@@ -6227,6 +6295,10 @@
           "tipoDocumento determina qué se crea: 1 factura de venta, 4 pedido, 5 cotización, 6 otros ingresos, 7 compra o gasto, 8 despacho y 9 remisión. No confunda este código con id_consecutivo.",
           "La orden de compra (23) es un documento separado. La API no publica un flujo de recepción con lotes y vencimientos ni de enlace de la compra (7) a la orden.",
           "objDetalle.total es el total de la línea; Cuenti registra internamente el precio unitario.",
+          "Pago completo: sume los totales de las líneas sin volver a multiplicarlos por cantidad. Si divide 100.00 en tres pagos, envíe 33.33, 33.33 y 33.34. Calcule el último pago como el total menos los anteriores.",
+          "Cada pago se compara con el saldo pendiente. Si paga 99.99 sobre 100.00 puede quedar un saldo de 0.01. Si paga 100.01, el ERP puede rechazar el exceso. No cuente con un ajuste automático.",
+          "La tolerancia para exceder el saldo es estricta: el exceso debe ser menor que 0.70 en Colombia con redondeo de totales activado, o menor que 0.007 fuera de Colombia o con el redondeo desactivado. Por eso un exceso de 0.01 no siempre se acepta.",
+          "Para verificar el cobro, consulte POST /api/v1/transacciones/ventas/facturas/busquedas por id_transacion con el grupo totales y revise total_deuda, total_abono y saldo.",
           "cambiar_precio_compra=true actualiza el costo unitario y false conserva el costo actual.",
           "type_match_producto=1 usa id_producto, 2 usa code como SKU y 3 usa code como código de barras.",
           "emitir_electronicamente, bodega_destino e id_documento son opcionales y admiten enteros o null.",
@@ -6295,7 +6367,8 @@
       "presets": [
         {
           "id": "invoice",
-          "title": "Factura de inventario",
+          "title": "Factura de inventario pagada en efectivo",
+          "description": "El cliente entrega 12000 por una factura de 10000 y recibe 2000 de cambio. En este ejemplo, el medio 1 es Efectivo y la cuenta 1 es Caja General. Sustituya ambos IDs por los de su sucursal.",
           "body": {
             "tipoDocumento": 1,
             "type_match_producto": 1,
@@ -6332,7 +6405,18 @@
                 "id_producto": 25
               }
             ],
-            "lstPagos": []
+            "lstPagos": [
+              {
+                "id_medio_pago": 1,
+                "id_banco": 1,
+                "valor": 10000,
+                "dinero_entregado": 12000,
+                "devuelta": 2000,
+                "boucher": "",
+                "digitos": "",
+                "nota": ""
+              }
+            ]
           }
         },
         {
@@ -6368,7 +6452,7 @@
         "Ante un timeout o un resultado de escritura desconocido, verifique si el documento quedó registrado antes de reintentar. Un error en la emisión electrónica no revierte por sí solo el documento creado."
       ],
       "notes": [
-        "lstPagos vacío representa una operación a crédito.",
+        "lstPagos es obligatorio. Envíe [] para crédito sin pago inicial. En cada pago incluya id_banco, también en efectivo.",
         "Los campos sin información de objClienteMini se envían como string vacío.",
         "type=1 confirma el registro; id_transacion es el ID interno (en MCP, data.id_transacion). Si se solicitó emisión de una factura de venta, revise factura_electronica por separado: guardar no equivale a aceptación de la DIAN."
       ],
@@ -6499,7 +6583,7 @@
       "method": "GET",
       "path": "/jServerj4ErpPro/com/j4ErpPro/server/transacion/consultarComprobanteCaja_id/{id_comprobante_caja}",
       "operation": "query",
-      "cache": {"policy": "bypass", "domain": "cash-receipts", "tags": []},
+      "cache": {"policy": "cache", "ttlSeconds": 60, "domain": "cash-receipts", "tags": ["tenant:{empresa}:transactions", "tenant:{empresa}:master-banks"]},
       "invalidates": [],
       "requiredHeaders": ["X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"],
       "params": {"path": [{"name": "id_comprobante_caja", "type": "integer", "required": true, "minimum": 1}], "query": []},
@@ -6512,9 +6596,9 @@
       },
       "presets": [],
       "errors": ["Los errores técnicos se devuelven como erp_query_failed sin detalles internos."],
-      "notes": ["Retorna [] si el ID no existe o no pertenece a la empresa autenticada.", "La consulta es de solo lectura y no se almacena en cache."],
+      "notes": ["Retorna [] si el ID no existe o no pertenece a la empresa autenticada.", "La consulta es de solo lectura."],
       "tryIt": {"enabled": true, "proxyOnly": true, "path": {"id_comprobante_caja": 1542}, "query": {}, "body": null},
-      "cost": {"tier": "low", "factors": ["Consulta puntual de comprobante sin cache."]}
+      "cost": {"tier": "low", "factors": ["Consulta puntual de comprobante."]}
     },
     {
       "id": "agregarPagoAnticipo",
@@ -6574,7 +6658,7 @@
       "method": "GET",
       "path": "/jServerj4ErpPro/com/j4ErpPro/server/transacion/listaAnticiposClienteActivo/{id_cliente}/{es_ingreso}/{id_sucursal}/{es_activo}",
       "operation": "query",
-      "cache": {"policy": "bypass", "domain": "customer-advances", "tags": []},
+      "cache": {"policy": "cache", "ttlSeconds": 60, "domain": "customer-advances", "tags": ["tenant:{empresa}:transactions", "tenant:{empresa}:third-parties"]},
       "invalidates": [],
       "requiredHeaders": ["X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"],
       "params": {"path": [
@@ -6595,7 +6679,7 @@
       "errors": ["Los errores técnicos se devuelven como erp_query_failed sin detalles internos."],
       "notes": ["Consulta fresca de anticipos recibidos y activos del cliente y sucursal.", "Saldo disponible = valor - COALESCE(valorPagado, 0). La lista no filtra automáticamente todos los saldos agotados.", "No agrega un grupo pagos a la búsqueda de pedidos."],
       "tryIt": {"enabled": true, "proxyOnly": true, "path": {"id_cliente": 1234, "es_ingreso": 1, "id_sucursal": 1, "es_activo": 1}, "query": {}, "body": null},
-      "cost": {"tier": "low", "factors": ["Consulta financiera por cliente y sucursal sin cache"]}
+      "cost": {"tier": "low", "factors": ["Consulta financiera por cliente y sucursal"]}
     },
     {
       "id": "anularAnticipo",
@@ -8487,6 +8571,8 @@
       "path": "/api/v1/transacciones/ventas/facturas/busquedas",
       "contract": "buscarTransacciones",
       "title": "Buscar facturas",
+      "cacheTTLSeconds": 120,
+      "datedReportTTLSeconds": 300,
       "translation": {
         "omitBodyFields": [
           "cartera_cliente"
@@ -8524,6 +8610,7 @@
     },
     {
       "routeId": "ventas-compras-gastos-busquedas",
+      "datedReportTTLSeconds": 300,
       "category": "Transacciones y documentos",
       "method": "POST",
       "path": "/api/v1/transacciones/ventas/compras-gastos/busquedas",
@@ -8537,6 +8624,7 @@
     },
     {
       "routeId": "ventas-remisiones-busquedas",
+      "datedReportTTLSeconds": 300,
       "category": "Transacciones y documentos",
       "method": "POST",
       "path": "/api/v1/transacciones/ventas/remisiones/busquedas",
@@ -8729,6 +8817,15 @@
       "method": "GET",
       "path": "/api/v1/catalogo/marcas/{id_marca}",
       "contract": "consultarMarcaPorId",
+      "translation": {}
+    },
+    {
+      "routeId": "inventario-traslados",
+      "category": "Inventario",
+      "method": "POST",
+      "path": "/api/v1/inventario/traslados",
+      "contract": "trasladoInventario",
+      "title": "Crear traslado de inventario",
       "translation": {}
     },
     {

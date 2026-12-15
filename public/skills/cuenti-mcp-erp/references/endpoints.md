@@ -8,7 +8,7 @@
 - En las rutas del wrapper, usa `body` como cuerpo REST y los parámetros donde corresponda. La creación de comandas tiene un ejemplo REST separado. Nunca envíes `confirmation` en el cuerpo REST.
 - Solicita confirmación antes de cada mutación. Ante un resultado desconocido consulta el estado; no repitas automáticamente.
 - Usa los IDs reales de la empresa; pagina solo cuando el contrato lo admita. Los ejemplos no demuestran despliegue en producción.
-- El catálogo contiene 59 rutas ERP y 1 herramienta externa.
+- El catálogo contiene 60 rutas ERP y 1 herramienta externa.
 - Consulta [Finanzas y documentos](mcp-guide.md#finanzas-y-documentos) para errores, pagos y referencias de pedidos.
 
 ## Herramientas por necesidad
@@ -16,7 +16,7 @@
 | Necesidad | Herramientas |
 | --- | --- |
 | Finanzas y cartera | `finanzas-comprobantes-caja-busquedas`, `finanzas-bancos-movimientos-busquedas`, `finanzas-bancos-busquedas`, `finanzas-medios-pago-busquedas`, `finanzas-abonos-crear`, `finanzas-anticipos-crear`, `finanzas-anticipos-cliente-sucursal`, `finanzas-anticipos-anular`, `finanzas-abonos-anular`, `finanzas-comprobante-caja-por-id`, `finanzas-cartera-cobrar-busquedas`, `finanzas-cartera-pagar-busquedas`, `finanzas-resumen-cobrar-busquedas`, `finanzas-resumen-pagar-busquedas`, `finanzas-comprobantes-caja-medio-pago`, `finanzas-traslados-crear`, `finanzas-comprobantes-caja-multiples-crear`, `finanzas-anticipos-proveedores-crear` |
-| Inventario | `inventario-kardex-busquedas`, `inventario-conteos` |
+| Inventario | `inventario-kardex-busquedas`, `inventario-traslados`, `inventario-conteos` |
 | Transacciones y documentos | `operativas-ordenes-produccion-busquedas`, `ventas-facturas-busquedas`, `ventas-planes-separe-busquedas`, `ventas-otros-ingresos-busquedas`, `ventas-compras-gastos-busquedas`, `ventas-remisiones-busquedas`, `documentos-crear`, `transacciones-anular`, `documentos-anular`, `transacciones-notas-crear`, `transacciones-notas-credito-emitir`, `ventas-productos-comprados-busquedas`, `ventas-descuentos-busquedas`, `ventas-consolidados-busquedas`, `operativas-pedidos-busquedas`, `operativas-cotizaciones-busquedas`, `operativas-despachos-busquedas`, `operativas-productos-busquedas`, `operativas-descuentos-busquedas`, `operativas-consolidados-busquedas` |
 | Catálogo | `catalogo-productos-busquedas`, `catalogo-categorias-busquedas`, `catalogo-productos-impuestos-licores`, `catalogo-marcas`, `catalogo-marca-por-id`, `catalogo-productos-crear`, `catalogo-productos-actualizar` |
 | Terceros | `terceros-busquedas`, `terceros-crear`, `terceros-actualizar` |
@@ -227,7 +227,7 @@ Este REST usa `{success,data,error,request_id}`. En error, `data=null` y `error=
 - Las fechas públicas son epoch-milliseconds entre 0 y 253402300799999. Los timestamps SQL sin zona usan X-gtm (GMT-0500); los offsets RFC3339 explícitos se respetan.
 - Rango máximo de 31 días; filtros locales AND sobre el resultado completo. es_ingreso omitido consulta ambas direcciones, todo o error. valor es tc.valor (abono_recibo), no asignaciones. es_anticipo=0 incluye todos.
 - Fechas epoch-milliseconds obligatorias y ordenadas (fecha_desde <= fecha_hasta); máximo 31 días.
-- Consulta de solo lectura: no requiere confirmación. Cache bypass; Cache-Control: no-store.
+- Consulta de solo lectura: no requiere confirmación. Caché interna de 60 segundos. El cliente recibe Cache-Control: no-store.
 - Fechas de salida en epoch-milliseconds; las relaciones ausentes conservan null.
 
 ### `finanzas-bancos-movimientos-busquedas`: Buscar movimientos bancarios
@@ -425,7 +425,7 @@ Este REST usa `{success,data,error,request_id}`. En error, `data=null` y `error=
 - Las fechas públicas son epoch-milliseconds entre 0 y 253402300799999. Los timestamps SQL sin zona usan X-gtm (GMT-0500); los offsets RFC3339 explícitos se respetan.
 - El origen expande fechas al día local completo 00:00..23:59:59; no ofrece precisión intradía. valor conserva su signo. es_activo pertenece al comprobante, no al movimiento. Sin saldos históricos ni filtro exclusivo de transferencias.
 - Fechas epoch-milliseconds obligatorias y ordenadas (fecha_desde <= fecha_hasta); máximo 31 días.
-- Consulta de solo lectura: no requiere confirmación. Cache bypass; Cache-Control: no-store.
+- Consulta de solo lectura: no requiere confirmación. Caché interna de 60 segundos. El cliente recibe Cache-Control: no-store.
 - Fechas de salida en epoch-milliseconds; las relaciones ausentes conservan null.
 - Máximo 31 días calendario inclusivos en GMT-0500; el origen expande ambos extremos al día local completo, sin precisión intradía.
 
@@ -1221,7 +1221,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 **Notas**
 
 - Retorna [] si el ID no existe o no pertenece a la empresa autenticada.
-- La consulta es de solo lectura y no se almacena en cache.
+- La consulta es de solo lectura.
 
 ### `finanzas-cartera-cobrar-busquedas`: Buscar cuentas por cobrar
 
@@ -2266,8 +2266,87 @@ Este REST usa `{success,data,error,request_id}`. En error, `data=null` y `error=
 - Las fechas públicas son epoch-milliseconds entre 0 y 253402300799999. Los timestamps SQL sin zona usan X-gtm (GMT-0500); los offsets RFC3339 explícitos se respetan.
 - Fecha real (fecha_registro_factura=0), máximo 31 días y producto positivo obligatorio. cantidad conserva signo y costo_actual es histórico; no se reconstruyen saldos ni se usa costo de catálogo.
 - Fechas epoch-milliseconds obligatorias y ordenadas (fecha_desde <= fecha_hasta); máximo 31 días.
-- Consulta de solo lectura: no requiere confirmación. Cache bypass; Cache-Control: no-store.
+- Consulta de solo lectura: no requiere confirmación. Caché interna de 60 segundos. El cliente recibe Cache-Control: no-store.
 - Fechas de salida en epoch-milliseconds; las relaciones ausentes conservan null.
+
+### `inventario-traslados`: Crear traslado de inventario
+
+**Para qué sirve:** Crear traslado de inventario
+
+**Método:** `POST`.
+
+**Ruta:** `/api/v1/inventario/traslados`.
+
+**Tipo:** Mutación: confirma antes de ejecutarla y no reintentes automáticamente.
+
+**Encabezados del REST público**
+
+| Encabezado | Obligatorio | Uso |
+| --- | --- | --- |
+| `Content-Type` | Sí | Valor de referencia: `application/json` |
+| `Authorization` | Sí | Valor de referencia: `Bearer <token>` |
+| `X-Auth-Token-empresa` | Sí | Valor de referencia: `<empresa>` |
+| `X-Auth-Token-sucursal` | Sí | Valor de referencia: `<id-sucursal>` |
+| `X-Id-Empleado` | Sí | Valor de referencia: `<id-empleado>` |
+| `X-gtm` | Sí | Valor de referencia: `GMT-0500` |
+
+En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los argumentos. `confirmation` es un argumento MCP, nunca un campo del body REST.
+
+**Cuerpo:** obligatorio; object.
+
+**Campos del cuerpo**
+
+Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las reglas condicionales se indican debajo.
+
+| Dato | Obligatorio | Valores que acepta |
+| --- | --- | --- |
+| `sucursalOrigen` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `sucursalDestino` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `id_empleado` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `nota` | No | Tipo: string; no admite null |
+| `lstProductoTraslado` | Sí | Tipo: array; no admite null; mínimo de elementos: 1; máximo de elementos: 100 |
+| `lstProductoTraslado[].idProducto` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `lstProductoTraslado[].cantidad` | Sí | Tipo: number; no admite null; mínimo: 0.0001; máximo: 999999999.9999 |
+
+**Ejemplo de argumentos:**
+
+```json
+{
+  "body": {
+    "sucursalOrigen": 2,
+    "sucursalDestino": 1,
+    "id_empleado": 1,
+    "nota": "Traslado entre bodegas",
+    "lstProductoTraslado": [
+      {
+        "idProducto": 100,
+        "cantidad": 5
+      }
+    ]
+  },
+  "confirmation": "confirm:inventario-traslados"
+}
+```
+
+**Respuesta esperada:** Mensaje { type: integer, message: string, retorno?: string }.
+
+**Ejemplo de respuesta:**
+
+```json
+{
+  "type": 1,
+  "message": "save",
+  "retorno": "101,102,103,4"
+}
+```
+
+**Errores y límites**
+
+- No se reintenta una escritura cuyo resultado no se pudo confirmar.
+
+**Notas**
+
+- No requiere token de sesión ERP. Un ID de usuario enviado por el cliente no concede permiso de stock negativo. Las validaciones de existencia y stock son de J4.
 
 ### `inventario-conteos`: Registrar conteo de inventario
 
@@ -4917,11 +4996,11 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `objDetalle[].impuestos.id_impuesto` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `objDetalle[].impuestos.total_impuesto_agregado_1` | Sí | Tipo: number; no admite null; mínimo: 0 |
 | `objDetalle[].impuestos.total_impuesto_agregado_2` | Sí | Tipo: number; no admite null; mínimo: 0 |
-| `lstPagos` | Sí | Tipo: array; no admite null |
+| `lstPagos` | Sí | Envíe [] para crédito sin pago inicial. Para pagar la factura completa, la suma de los valores de todos los pagos debe cubrir exactamente el total. Para un abono parcial, indique solo lo pagado.; Tipo: array; no admite null |
 | `lstPagos[].id_comprobante_caja` | No | Tipo: integer; no admite null; mínimo: 1 |
-| `lstPagos[].id_medio_pago` | Sí | Tipo: integer; no admite null; mínimo: 1 |
-| `lstPagos[].id_banco` | Sí | Tipo: integer; no admite null; mínimo: 0 |
-| `lstPagos[].valor` | Sí | Tipo: number; no admite null; mínimo: 0 |
+| `lstPagos[].id_medio_pago` | Sí | Cómo se paga, por ejemplo, efectivo o transferencia. Consulte POST /api/v1/finanzas/medios-pago/busquedas para obtener el ID de la empresa.; Tipo: integer; no admite null; mínimo: 1 |
+| `lstPagos[].id_banco` | Sí | Caja o cuenta donde se registra el pago. Es obligatorio incluso en efectivo. El 1 del ejemplo solo corresponde a Caja General si así figura en su empresa. Consulte POST /api/v1/finanzas/bancos/busquedas por sucursal.; Tipo: integer; no admite null; mínimo: 0 |
+| `lstPagos[].valor` | Sí | Importe aplicado a la factura con este medio. Si recibe 12000 en efectivo y devuelve 2000, envíe valor=10000, dinero_entregado=12000 y devuelta=2000.; Tipo: number; no admite null; mínimo: 0 |
 | `lstPagos[].boucher` | Sí | Tipo: string; no admite null |
 | `lstPagos[].digitos` | Sí | Tipo: string; no admite null |
 | `lstPagos[].devuelta` | Sí | Cambio en efectivo. Use 0 para una transferencia.; Tipo: number; no admite null; mínimo: 0 |
@@ -4938,6 +5017,10 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 - tipoDocumento determina qué se crea: 1 factura de venta, 4 pedido, 5 cotización, 6 otros ingresos, 7 compra o gasto, 8 despacho y 9 remisión. No confunda este código con id_consecutivo.
 - La orden de compra (23) es un documento separado. La API no publica un flujo de recepción con lotes y vencimientos ni de enlace de la compra (7) a la orden.
 - objDetalle.total es el total de la línea; Cuenti registra internamente el precio unitario.
+- Pago completo: sume los totales de las líneas sin volver a multiplicarlos por cantidad. Si divide 100.00 en tres pagos, envíe 33.33, 33.33 y 33.34. Calcule el último pago como el total menos los anteriores.
+- Cada pago se compara con el saldo pendiente. Si paga 99.99 sobre 100.00 puede quedar un saldo de 0.01. Si paga 100.01, el ERP puede rechazar el exceso. No cuente con un ajuste automático.
+- La tolerancia para exceder el saldo es estricta: el exceso debe ser menor que 0.70 en Colombia con redondeo de totales activado, o menor que 0.007 fuera de Colombia o con el redondeo desactivado. Por eso un exceso de 0.01 no siempre se acepta.
+- Para verificar el cobro, consulte POST /api/v1/transacciones/ventas/facturas/busquedas por id_transacion con el grupo totales y revise total_deuda, total_abono y saldo.
 - cambiar_precio_compra=true actualiza el costo unitario y false conserva el costo actual.
 - type_match_producto=1 usa id_producto, 2 usa code como SKU y 3 usa code como código de barras.
 - emitir_electronicamente, bodega_destino e id_documento son opcionales y admiten enteros o null.
@@ -5009,6 +5092,65 @@ Los elementos de `objDetalle` admiten campos adicionales; los demás objetos con
 }
 ```
 
+**Ejemplo alternativo: Factura de inventario pagada en efectivo**
+
+El cliente entrega 12000 por una factura de 10000 y recibe 2000 de cambio. En este ejemplo, el medio 1 es Efectivo y la cuenta 1 es Caja General. Sustituya ambos IDs por los de su sucursal.
+
+```json
+{
+  "body": {
+    "tipoDocumento": 1,
+    "type_match_producto": 1,
+    "id_consecutivo": 3,
+    "codigo_unico": "001",
+    "nota": "",
+    "observacion": "",
+    "id_sucursal": 1,
+    "id_bodega": 1,
+    "id_vendedor": 1,
+    "id_empleado": 1,
+    "objClienteMini": {
+      "id_cliente": 1179,
+      "nombre_cliente": "Cliente de ejemplo",
+      "identificacion": "",
+      "telefono1": "",
+      "telefono2": "",
+      "email1": "",
+      "direccion": "",
+      "id_tipo_persona": 1,
+      "es_cliente": 1,
+      "es_proveedor": 0,
+      "departamento": "",
+      "pais": "",
+      "ciudad": "",
+      "zona": ""
+    },
+    "objDetalle": [
+      {
+        "cantidad": 1,
+        "descripcion": "Producto",
+        "total": 10000,
+        "cambiar_precio_compra": false,
+        "id_producto": 25
+      }
+    ],
+    "lstPagos": [
+      {
+        "id_medio_pago": 1,
+        "id_banco": 1,
+        "valor": 10000,
+        "dinero_entregado": 12000,
+        "devuelta": 2000,
+        "boucher": "",
+        "digitos": "",
+        "nota": ""
+      }
+    ]
+  },
+  "confirmation": "confirm:documentos-crear"
+}
+```
+
 **Ejemplo alternativo: Compra ordinaria con factura del proveedor**
 
 ```json
@@ -5066,7 +5208,7 @@ Los elementos de `objDetalle` admiten campos adicionales; los demás objetos con
 
 **Notas**
 
-- lstPagos vacío representa una operación a crédito.
+- lstPagos es obligatorio. Envíe [] para crédito sin pago inicial. En cada pago incluya id_banco, también en efectivo.
 - Los campos sin información de objClienteMini se envían como string vacío.
 - type=1 confirma el registro; id_transacion es el ID interno (en MCP, data.id_transacion). Si se solicitó emisión de una factura de venta, revise factura_electronica por separado: guardar no equivale a aceptación de la DIAN.
 
@@ -9174,7 +9316,7 @@ Este REST usa `{success,data,error,request_id}`. En error, `data=null` y `error=
 
 - Conserva literalmente el sufijo /1 de la consulta ERP; la ruta pública no expone un selector para él.
 - Una lista vacía es una consulta exitosa con data.items=[].
-- Omite caché y conserva los campos de cada centro de costo sin reinterpretarlos.
+- Conserva los campos de cada centro de costo sin reinterpretarlos.
 
 ## Facturación
 

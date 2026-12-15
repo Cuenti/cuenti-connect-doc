@@ -47,7 +47,7 @@ describe('current wrapper public surface', () => {
     expect(endpoint.notes.join(' ')).toContain(
       'No admite columnas, detalle ni paginación',
     );
-    expect(endpoint.cache.mode).toBe('bypass');
+    expect(endpoint.cache).toMatchObject({ mode: 'cacheable', ttl: '60 s' });
     expect(endpoint.responseEnvelope).toBe('items');
     const draft = defaultDraft(endpoint);
     draft.credentials = {
@@ -209,12 +209,12 @@ describe('current wrapper public surface', () => {
     }
   });
 
-  it('documents cost centers as a bodyless uncached query with the standard envelope', () => {
+  it('documents cost centers as a bodyless cached query with the standard envelope', () => {
     const endpoint = endpointFor('consultarCentro_costo2');
     expect(endpoint.path).toBe('/api/v1/organizacion/centros-costo');
     expect(endpoint.method).toBe('GET');
     expect(endpoint.bodyType).toBe('none');
-    expect(endpoint.cache.mode).toBe('bypass');
+    expect(endpoint.cache).toMatchObject({ mode: 'cacheable', ttl: '60 s' });
     expect(endpoint.responseEnvelope).toBe('items');
     expect(endpoint.responseExample).toHaveProperty(
       'data.items.0.id_centro_costo',
@@ -271,7 +271,7 @@ describe('current wrapper public surface', () => {
   });
 
   it('covers the declared public catalog without exposing private descriptors', () => {
-    expect(registry.endpoints).toHaveLength(60);
+    expect(registry.endpoints).toHaveLength(61);
     expect(registry.endpoints.map((item) => item.id)).toEqual([
       ...rawRegistry.routes.map((route) => route.routeId),
       ...externalTools.tools.map((tool) => tool.id),
