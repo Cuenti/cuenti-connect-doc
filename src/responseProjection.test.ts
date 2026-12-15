@@ -86,6 +86,7 @@ describe('projectResponseExample', () => {
       'medida',
       'imagen',
       'configuracion',
+      'configuracion_dinamica',
       'composicion',
       'empaque',
       'presentaciones',

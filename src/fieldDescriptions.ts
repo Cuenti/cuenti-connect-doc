@@ -24,6 +24,8 @@ const groupDescriptions: Record<string, string> = {
   comentarios:
     'Comentarios asociados al documento; se entregan como una lista embebida de cabecera.',
   configuracion: 'Configuración comercial o contable asociada a la línea.',
+  configuracion_dinamica:
+    'Grupos y opciones por sucursal. precio es el valor configurado de la opción; precio_venta es el precio de catálogo del producto asociado.',
   contabilidad: 'Cuentas y configuración contable asociadas al registro.',
   contacto: 'Teléfonos, correos y datos de contacto del tercero.',
   comision: 'Comisión configurada y reglas de cálculo aplicadas al empleado.',

@@ -638,6 +638,7 @@ describe('canonical documentation registry', () => {
         'medida',
         'imagen',
         'configuracion',
+        'configuracion_dinamica',
         'composicion',
         'empaque',
         'presentaciones',

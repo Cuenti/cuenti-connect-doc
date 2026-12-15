@@ -7452,6 +7452,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
       "medida",
       "imagen",
       "configuracion",
+      "configuracion_dinamica",
       "composicion",
       "empaque",
       "presentaciones",
@@ -7480,6 +7481,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
       "medida",
       "imagen",
       "configuracion",
+      "configuracion_dinamica",
       "composicion",
       "empaque",
       "presentaciones",
@@ -7575,6 +7577,55 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
         "ncm": "0000.00.00",
         "fecha_registro": 1735689600000
       },
+      "configuracion_dinamica": [
+        {
+          "titulo": "Elige tu proteína",
+          "tipo": "opcion",
+          "orden": 1,
+          "cantidad_opciones": 1,
+          "cantidad_opciones_minima": 1,
+          "permitirMarcarMultiplesOpciones": "1",
+          "opciones": [
+            {
+              "id_producto": 2693,
+              "nombre": "Pollo",
+              "precio_venta": 8000,
+              "precio": 0,
+              "cantidad": 1,
+              "alias": "",
+              "imprimir_misma_cocina": true,
+              "adicionar_precio_producto": false
+            },
+            {
+              "id_producto": 3783,
+              "nombre": "Carne",
+              "precio_venta": 11000,
+              "precio": 3000,
+              "cantidad": 1,
+              "alias": "",
+              "imprimir_misma_cocina": true,
+              "adicionar_precio_producto": false
+            }
+          ]
+        },
+        {
+          "titulo": "Adiciones",
+          "tipo": "opcion_multiple",
+          "orden": 2,
+          "cantidad_opciones": "3",
+          "cantidad_opciones_minima": "0",
+          "opciones": [
+            {
+              "id_producto": 5366,
+              "nombre": "Queso",
+              "precio_venta": 2500,
+              "precio": 2000,
+              "cantidad": 1,
+              "alias": ""
+            }
+          ]
+        }
+      ],
       "composicion": [
         {
           "id_producto": 26,
@@ -7619,7 +7670,10 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 
 **Notas**
 
-- El body acepta columnas o grupos de catálogo; el orden solicitado se conserva.
+- Solicita los grupos del catálogo en grupos. Por ejemplo: {"grupos":["producto","sucursal","configuracion_dinamica"]}.
+- configuracion_dinamica devuelve una lista de grupos y opciones de la sucursal, no texto JSON. Si la configuración está vacía, es nula o no es una lista JSON válida, devuelve []. Conserva el orden y los tipos originales; los límites de selección pueden ser números o cadenas.
+- En cada opción, precio es el valor configurado (puede ser 0) y precio_venta es el precio de catálogo del producto de la opción en esa sucursal. No se suman ni se sustituyen entre sí.
+- Solo se completan id_producto, nombre y precio_venta faltantes. La búsqueda usa id_producto o, si falta, id_producto_sucursal y, en ausencia de ambos, un nombre exacto y único en la sucursal. Sin coincidencia inequívoca se conserva la opción original.
 - Los valores vacíos de filtros de texto se ignoran.
 - nit_proveedor usa igualdad salvo que el valor incluya %, caso en el que se envía como patrón LIKE.
 - composicion se carga bajo demanda, evita ciclos y anida productos compuestos hasta cinco niveles; presentaciones agrega existencias_disponibles.
