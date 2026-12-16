@@ -72,7 +72,13 @@ const groupDescriptions: Record<string, string> = {
   presentaciones:
     'Presentaciones comerciales con su equivalencia y existencias disponibles.',
   preparacion: 'Tiempos y estación de preparación de la comanda.',
-  precios: 'Precios base, de venta y ajustes comerciales.',
+  precios: 'Precios registrados, costos y condiciones comerciales.',
+  precios_final:
+    'Venta unitaria de catálogo con impuestos de la sucursal. Usa precio_final sin sumar impuestos de nuevo.',
+  precios_final_compra:
+    'Compra unitaria con impuestos y adicionales aplicables. No equivale al costo de inventario.',
+  impuestos_compra:
+    'Impuesto elegido para compra, aplicación por defecto y suma al costo. Sin selección, el cálculo de catálogo usa la tasa de venta.',
   producto: 'Identificación, descripción y presentación del producto.',
   producto_ampliado:
     'Información adicional del producto, sanitaria y logística.',

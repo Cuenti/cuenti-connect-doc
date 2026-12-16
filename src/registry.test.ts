@@ -416,9 +416,14 @@ describe('canonical documentation registry', () => {
   it('does not expose retired contracts or invalid deleted-dish fields', () => {
     const renderedRegistry = JSON.stringify(registry.endpoints);
     const retiredKitchenWrite = ['grabar', 'Mesas'].join('');
-    const retiredTaxFlag = ['es_impuesto', 'saludable'].join('_');
     expect(renderedRegistry).not.toContain(retiredKitchenWrite);
-    expect(renderedRegistry).not.toContain(retiredTaxFlag);
+    expect(
+      registry.endpoints
+        .filter((item) =>
+          JSON.stringify(item).includes('es_impuesto_saludable'),
+        )
+        .map((item) => item.contractId),
+    ).toEqual(['buscarProductosCatalogo']);
 
     const deletedDishes = findEndpoint('platosEliminados');
     expect(JSON.stringify(deletedDishes)).not.toContain(
@@ -631,6 +636,9 @@ describe('canonical documentation registry', () => {
         'producto',
         'sucursal',
         'precios',
+        'precios_final',
+        'precios_final_compra',
+        'impuestos_compra',
         'inventario',
         'categoria',
         'marca',

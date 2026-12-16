@@ -7433,7 +7433,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 
 **Columnas permitidas**
 
-`id_producto`, `id_tipo_producto`, `nombre`, `sku`, `codigo_barras`, `nota`, `es_servicio`, `es_ingrediente`, `mostrar_tienda`, `vende_sin_existencia`, `maneja_lote`, `maneja_seriales`, `alias`, `metadata`, `id_producto_sucursal`, `id_sucursal`, `nombre_sucursal`, `ubicacion`, `es_activo`, `precio_venta`, `precio_compra`, `costo`, `costo_fijo`, `precio_venta_minimo`, `precio_venta_online`, `precio_promocion_sito`, `precio_promocion_online`, `descuento_maximo`, `existencias`, `stock_minimo`, `id_categoria`, `nombre_categoria`, `id_marca`, `nombre_marca`, `id_impuesto`, `nombre_impuesto`, `valor_impuesto`, `tipo_impuesto`, `clasificacion_tributaria`, `total_estampilla`, `total_impoconsumo`, `id_tipo_medida`, `nombre_medida`, `tipo_medida`, `id_imagen`, `ext1`, `ext2`, `url_imagen`, `url_imagen_400`, `invima`, `cum`, `cups`, `codigo_producto_dian`, `tiempo_preparacion`, `ncm`, `fecha_registro`, `cantidad_por_paquete_ads`, `cantidad_medida_paquete_ads`, `unidad_medida_paquete_ads`, `unidad_medida_paquete`, `equivalencia_compra`, `sku_proveedor`, `total_paquete`, `total_paquete_unidad`, `presentaciones_s`, `id_proveedor`, `nit_proveedor`, `nombre_proveedor`
+`id_producto`, `id_tipo_producto`, `nombre`, `sku`, `codigo_barras`, `nota`, `es_servicio`, `es_ingrediente`, `mostrar_tienda`, `vende_sin_existencia`, `maneja_lote`, `maneja_seriales`, `alias`, `metadata`, `id_producto_sucursal`, `id_sucursal`, `nombre_sucursal`, `ubicacion`, `es_activo`, `precio_venta`, `precio_compra`, `costo`, `costo_fijo`, `precio_venta_minimo`, `precio_venta_online`, `precio_promocion_sito`, `precio_promocion_online`, `descuento_maximo`, `existencias`, `stock_minimo`, `id_categoria`, `nombre_categoria`, `id_marca`, `nombre_marca`, `id_impuesto`, `nombre_impuesto`, `valor_impuesto`, `tipo_impuesto`, `clasificacion_tributaria`, `total_estampilla`, `total_impoconsumo`, `es_impuesto_saludable`, `impuesto_defecto_compra`, `impuesto_compra_suma_costo`, `id_impuesto_compra`, `nombre_impuesto_compra`, `valor_impuesto_compra`, `id_tipo_medida`, `nombre_medida`, `tipo_medida`, `id_imagen`, `ext1`, `ext2`, `url_imagen`, `url_imagen_400`, `invima`, `cum`, `cups`, `codigo_producto_dian`, `tiempo_preparacion`, `ncm`, `fecha_registro`, `cantidad_por_paquete_ads`, `cantidad_medida_paquete_ads`, `unidad_medida_paquete_ads`, `unidad_medida_paquete`, `equivalencia_compra`, `sku_proveedor`, `total_paquete`, `total_paquete_unidad`, `presentaciones_s`, `id_proveedor`, `nit_proveedor`, `nombre_proveedor`
 
 **Grupos permitidos**
 
@@ -7445,6 +7445,9 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
       "producto",
       "sucursal",
       "precios",
+      "precios_final",
+      "precios_final_compra",
+      "impuestos_compra",
       "inventario",
       "categoria",
       "marca",
@@ -7474,6 +7477,9 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
       "producto",
       "sucursal",
       "precios",
+      "precios_final",
+      "precios_final_compra",
+      "impuestos_compra",
       "inventario",
       "categoria",
       "marca",
@@ -7532,6 +7538,37 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
         "precio_promocion_online": 9500,
         "descuento_maximo": 10
       },
+      "precios_final": {
+        "precio_base": 10000,
+        "porcentaje_impuesto": 19,
+        "valor_impuesto": 1900,
+        "precio_con_impuesto": 11900,
+        "impoconsumo": 0,
+        "estampilla": 0,
+        "icui_porcentaje": 0,
+        "icui": 0,
+        "ibua": 0,
+        "precio_final": 11900
+      },
+      "precios_final_compra": {
+        "precio_base": 7000,
+        "porcentaje_impuesto": 19,
+        "valor_impuesto": 1330,
+        "precio_con_impuesto": 8330,
+        "impoconsumo": 0,
+        "estampilla": 0,
+        "icui_porcentaje": 0,
+        "icui": 0,
+        "ibua": 0,
+        "precio_final": 8330
+      },
+      "impuestos_compra": {
+        "impuesto_defecto_compra": 1,
+        "impuesto_compra_suma_costo": 1,
+        "id_impuesto_compra": null,
+        "nombre": null,
+        "porcentaje": null
+      },
       "inventario": {
         "existencias": 10,
         "stock_minimo": 2,
@@ -7549,12 +7586,13 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
       },
       "impuestos": {
         "id_impuesto": 1,
-        "nombre_impuesto": "Impuesto ejemplo",
-        "valor_impuesto": 19,
-        "tipo_impuesto": "porcentaje",
-        "clasificacion_tributaria": "gravado",
-        "total_estampilla": 0,
-        "total_impoconsumo": 0
+        "nombre": "IVA(19%)",
+        "porcentaje": 19,
+        "tipo": 1,
+        "clasificacion": 1,
+        "estampilla": 0,
+        "impoconsumo": 0,
+        "es_impuesto_saludable": 0
       },
       "medida": {
         "id_tipo_medida": 1,
@@ -7670,6 +7708,11 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 
 **Notas**
 
+- Solicita {"grupos":["precios_final"]} para obtener el precio unitario de venta de catálogo con impuestos en precios_final.precio_final. Para compra usa precios_final_compra.precio_final. Son grupos independientes; no vuelvas a sumar impuestos. Si falta la base o no se encuentra el impuesto aplicable, el grupo devuelve null.
+- precios conserva los valores registrados: bases, costo, mínimos, descuentos y promociones. precio_venta_online ya incluye impuestos y no se usa para calcular la venta de catálogo. Los grupos finales no aplican promociones, listas de precios ni opciones de plato.
+- impuestos_compra refleja el formulario del ERP: impuesto_defecto_compra indica si se aplica impuesto por defecto al comprar el producto e impuesto_compra_suma_costo si se incorpora al costo en esa sucursal (1 sí, 0 no). Sin selección específica, id_impuesto_compra, nombre y porcentaje son null. Estas opciones no modifican el cálculo del precio de catálogo de Java; la tasa usada está en precios_final_compra.porcentaje_impuesto.
+- La compra usa su propio impuesto o el de venta si id_impuesto_compra es nulo. Con adicionales habilitados en la sucursal se aplican en compra y solo se trasladan a venta cuando la sucursal lo indica. Si impuestos.es_impuesto_saludable es 1, impuestos.impoconsumo es el porcentaje ICUI sobre la base e impuestos.estampilla es el IBUA fijo. Si es 0, ambos son importes fijos.
+- icui_porcentaje indica la tasa configurada; icui, ibua, impoconsumo y estampilla en cada grupo final son importes aplicados antes de redondear. Con redondeo activo se redondean por separado la base con impuesto y la suma de adicionales a unidades enteras. Usa precio_final como total.
 - Solicita los grupos del catálogo en grupos. Por ejemplo: {"grupos":["producto","sucursal","configuracion_dinamica"]}.
 - configuracion_dinamica devuelve una lista de grupos y opciones de la sucursal, no texto JSON. Si la configuración está vacía, es nula o no es una lista JSON válida, devuelve []. Conserva el orden y los tipos originales; los límites de selección pueden ser números o cadenas.
 - En cada opción, precio es el valor configurado (puede ser 0) y precio_venta es el precio de catálogo del producto de la opción en esa sucursal. No se suman ni se sustituyen entre sí.
