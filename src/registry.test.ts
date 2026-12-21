@@ -28,6 +28,10 @@ describe('canonical documentation registry', () => {
         'POST /api/v1/transacciones/anulaciones',
         'POST /api/v1/transacciones/notas',
         'POST /api/v1/transacciones/notas-credito/{id_nota}/emision',
+        'POST /api/v1/transacciones/{id_transacion}/retenciones',
+        'POST /api/v1/transacciones/{id_transacion}/retenciones/{id_detalle_retencion}/anulacion',
+        'POST /api/v1/transacciones/documentos-soporte/{id_transacion}/emision',
+        'POST /api/v1/tributario/retenciones/busquedas',
         'POST /api/v1/transacciones/ventas/productos-comprados/busquedas',
         'POST /api/v1/transacciones/ventas/descuentos/busquedas',
         'POST /api/v1/transacciones/ventas/consolidados/busquedas',
@@ -81,7 +85,7 @@ describe('canonical documentation registry', () => {
         'GET /api/v1/restaurante/mesas-ocupadas',
       ]),
     );
-    expect(tuples).toHaveLength(61);
+    expect(tuples).toHaveLength(65);
     expect(tuples.every((tuple) => tuple.includes('/api/v1/'))).toBe(true);
     expect(JSON.stringify(registry)).not.toContain('/jServerj4ErpPro');
     expect(
@@ -90,7 +94,7 @@ describe('canonical documentation registry', () => {
   });
 
   it('keeps the public query and mutation split', () => {
-    expect(registry.endpoints).toHaveLength(61);
+    expect(registry.endpoints).toHaveLength(65);
     expect(
       new Set(registry.endpoints.map((endpoint) => endpoint.category)),
     ).toEqual(new Set(categories));
@@ -98,13 +102,13 @@ describe('canonical documentation registry', () => {
       registry.endpoints.filter(
         (endpoint) => endpoint.cache.mode === 'cacheable',
       ),
-    ).toHaveLength(39);
+    ).toHaveLength(40);
     expect(
       registry.endpoints.filter((endpoint) => endpoint.kind === 'mutation'),
-    ).toHaveLength(21);
+    ).toHaveLength(24);
     expect(
       registry.endpoints.filter((endpoint) => endpoint.cache.mode === 'bypass'),
-    ).toHaveLength(22);
+    ).toHaveLength(25);
   });
 
   it('keeps the flat public service distribution', () => {
@@ -119,8 +123,8 @@ describe('canonical documentation registry', () => {
       Catálogo: 7,
       Inventario: 3,
       Terceros: 3,
-      'Transacciones y documentos': 20,
-      Impuestos: 2,
+      'Transacciones y documentos': 23,
+      Impuestos: 3,
       'Finanzas y cartera': 18,
       Organización: 3,
       Facturación: 1,

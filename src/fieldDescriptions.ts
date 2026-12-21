@@ -10,6 +10,8 @@ const groupDescriptions: Record<string, string> = {
     'Alias de adjuntos para solicitar la lista de archivos del documento.',
   bodegas: 'Bodegas relacionadas con el documento o la logística.',
   banco: 'Entidad bancaria y sus datos principales.',
+  retencion:
+    'Tipo de retención: clase (retefuente, reteIVA, reteICA o estampilla), nombre y tarifa.',
   comprobante: 'Identificadores y valores del comprobante de caja relacionado.',
   movimiento: 'Identidad, dirección y valores del movimiento registrado.',
   referencias: 'Referencias a documentos y transacciones del movimiento.',
@@ -625,6 +627,41 @@ const endpointFieldDescriptions: Record<string, Record<string, string>> = {
     id_impuesto: 'Impuesto asociado.',
     total_impuesto_agregado_1: 'Primer total de impuesto agregado.',
     total_impuesto_agregado_2: 'Segundo total de impuesto agregado.',
+    retenciones:
+      'Opcional, solo para tipoDocumento=7: retenciones que el Wrapper agrega después de crear el documento.',
+    id_tipo_retencion:
+      'Tipo de retención activo de la empresa; consulte tributario-retenciones-busquedas.',
+    base: 'Base de la retención; si se omite se usa la base estándar del tipo.',
+    documento_soporte:
+      'Opcional, solo para tipoDocumento=7 con consecutivo de documento soporte electrónico.',
+    transmitir:
+      'True transmite el documento soporte a la DIAN después de agregar las retenciones.',
+  },
+  buscarTiposRetencion: {
+    id_tipo_retencion: 'Identificador del tipo de retención.',
+    tipo_retencion:
+      'Clase de retención: 1 retefuente, 2 reteIVA, 3 reteICA y 4 estampilla.',
+    nombre_retencion: 'Nombre visible de la retención.',
+    nombre: 'Nombre visible de la retención.',
+    descripcion: 'Descripción funcional de la retención.',
+    valor_retencion:
+      'Tarifa: porcentaje para retefuente y reteIVA; valor por mil para reteICA y estampilla.',
+    tarifa:
+      'Tarifa: porcentaje para retefuente y reteIVA; valor por mil para reteICA y estampilla.',
+    es_activo: 'Estado operativo del tipo de retención.',
+    codigo_venta: 'Código de la retención en ventas.',
+    codigo_compra: 'Código de la retención en compras.',
+    id_plan_cuentas_activo:
+      'Cuenta de activo usada en el asiento de la retención.',
+    id_plan_cuentas_pasivo:
+      'Cuenta de pasivo usada en el asiento de la retención.',
+  },
+  agregarRetencionesBombonera: {
+    id_tipo_retencion:
+      'Tipo de retención activo que aún no esté aplicado en la transacción.',
+    base: 'Base de la retención; si se omite se usa la base estándar del tipo.',
+    valor:
+      'Valor de la retención; si se omite el Wrapper lo calcula con la tarifa vigente.',
   },
   consultarImpuestoCuenti: {
     id_impuesto: 'Identificador del impuesto consultado.',

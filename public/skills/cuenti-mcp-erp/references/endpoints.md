@@ -8,7 +8,7 @@
 - En las rutas del wrapper, usa `body` como cuerpo REST y los parámetros donde corresponda. La creación de comandas tiene un ejemplo REST separado. Nunca envíes `confirmation` en el cuerpo REST.
 - Solicita confirmación antes de cada mutación. Ante un resultado desconocido consulta el estado; no repitas automáticamente.
 - Usa los IDs reales de la empresa; pagina solo cuando el contrato lo admita. Los ejemplos no demuestran despliegue en producción.
-- El catálogo contiene 60 rutas ERP y 1 herramienta externa.
+- El catálogo contiene 64 rutas ERP y 1 herramienta externa.
 - Consulta [Finanzas y documentos](mcp-guide.md#finanzas-y-documentos) para errores, pagos y referencias de pedidos.
 
 ## Herramientas por necesidad
@@ -17,10 +17,10 @@
 | --- | --- |
 | Finanzas y cartera | `finanzas-comprobantes-caja-busquedas`, `finanzas-bancos-movimientos-busquedas`, `finanzas-bancos-busquedas`, `finanzas-medios-pago-busquedas`, `finanzas-abonos-crear`, `finanzas-anticipos-crear`, `finanzas-anticipos-cliente-sucursal`, `finanzas-anticipos-anular`, `finanzas-abonos-anular`, `finanzas-comprobante-caja-por-id`, `finanzas-cartera-cobrar-busquedas`, `finanzas-cartera-pagar-busquedas`, `finanzas-resumen-cobrar-busquedas`, `finanzas-resumen-pagar-busquedas`, `finanzas-comprobantes-caja-medio-pago`, `finanzas-traslados-crear`, `finanzas-comprobantes-caja-multiples-crear`, `finanzas-anticipos-proveedores-crear` |
 | Inventario | `inventario-kardex-busquedas`, `inventario-traslados`, `inventario-conteos` |
-| Transacciones y documentos | `operativas-ordenes-produccion-busquedas`, `ventas-facturas-busquedas`, `ventas-planes-separe-busquedas`, `ventas-otros-ingresos-busquedas`, `ventas-compras-gastos-busquedas`, `ventas-remisiones-busquedas`, `documentos-crear`, `transacciones-anular`, `documentos-anular`, `transacciones-notas-crear`, `transacciones-notas-credito-emitir`, `ventas-productos-comprados-busquedas`, `ventas-descuentos-busquedas`, `ventas-consolidados-busquedas`, `operativas-pedidos-busquedas`, `operativas-cotizaciones-busquedas`, `operativas-despachos-busquedas`, `operativas-productos-busquedas`, `operativas-descuentos-busquedas`, `operativas-consolidados-busquedas` |
+| Transacciones y documentos | `operativas-ordenes-produccion-busquedas`, `ventas-facturas-busquedas`, `ventas-planes-separe-busquedas`, `ventas-otros-ingresos-busquedas`, `ventas-compras-gastos-busquedas`, `ventas-remisiones-busquedas`, `documentos-crear`, `transacciones-anular`, `documentos-anular`, `transacciones-notas-crear`, `transacciones-notas-credito-emitir`, `ventas-productos-comprados-busquedas`, `ventas-descuentos-busquedas`, `ventas-consolidados-busquedas`, `operativas-pedidos-busquedas`, `operativas-cotizaciones-busquedas`, `operativas-despachos-busquedas`, `operativas-productos-busquedas`, `operativas-descuentos-busquedas`, `operativas-consolidados-busquedas`, `transacciones-retenciones-crear`, `transacciones-retenciones-anular`, `documentos-soporte-emitir` |
 | Catálogo | `catalogo-productos-busquedas`, `catalogo-categorias-busquedas`, `catalogo-productos-impuestos-licores`, `catalogo-marcas`, `catalogo-marca-por-id`, `catalogo-productos-crear`, `catalogo-productos-actualizar` |
 | Terceros | `terceros-busquedas`, `terceros-crear`, `terceros-actualizar` |
-| Impuestos | `tributario-impuestos-busquedas`, `tributario-impuesto-por-id` |
+| Impuestos | `tributario-impuestos-busquedas`, `tributario-impuesto-por-id`, `tributario-retenciones-busquedas` |
 | Organización | `organizacion-sucursales-busquedas`, `organizacion-empleados-busquedas`, `organizacion-centros-costo` |
 | Facturación | `facturacion-consecutivos-busquedas` |
 | Restaurante | `restaurante-comandas-busquedas`, `restaurante-platos-eliminados-busquedas`, `restaurante-mesas-ocupadas`, `restaurante-comandas-crear` |
@@ -4955,7 +4955,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `tipoDocumento` | Sí | Códigos documentados: 1 factura de venta, 4 pedido, 5 cotización, 6 otros ingresos, 7 compra o gasto, 8 despacho, 9 remisión. Es una lista de referencia, no un catálogo exhaustivo de J4.; Tipo: integer; no admite null |
 | `type_match_producto` | Sí | Tipo: integer; no admite null; valores: `1`, `2`, `3`; predeterminado: 1 |
 | `id_consecutivo` | Sí | Para compra o gasto con factura del proveedor (tipoDocumento=7), envíe 1 para registrar sin consecutivo electrónico. No use el consecutivo FVCE ni DSC para ese caso.; Tipo: integer; no admite null; mínimo: 1 |
-| `emitir_electronicamente` | No | Para factura de venta (tipoDocumento=1), envíe 1 para solicitar la emisión en esta llamada o 0 para no solicitarla. No selecciona el consecutivo ni activa la transmisión de un documento soporte.; Tipo: integer; admite null |
+| `emitir_electronicamente` | No | Para factura de venta (tipoDocumento=1), envíe 1 para solicitar la emisión en esta llamada o 0 para no solicitarla. No selecciona el consecutivo ni activa la transmisión de un documento soporte; para eso use documento_soporte.transmitir.; Tipo: integer; admite null |
 | `nFactura` | No | Número de la factura del proveedor (incluya su prefijo si lo tiene). Se usa para compra o gasto tipoDocumento=7; no es el consecutivo de Cuenti.; Tipo: string; no admite null |
 | `codigo_unico` | Sí | Conserva ceros iniciales y no se normaliza.; Tipo: string; no admite null; patrón: `^[0-9]{1,50}$` |
 | `nota` | Sí | Tipo: string; no admite null |
@@ -5010,6 +5010,12 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `impuestos.id_impuesto` | Sí | Tipo: integer; no admite null; mínimo: 1 |
 | `impuestos.total_impuesto_agregado_1` | Sí | Tipo: number; no admite null; mínimo: 0 |
 | `impuestos.total_impuesto_agregado_2` | Sí | Tipo: number; no admite null; mínimo: 0 |
+| `retenciones` | No | Opcional, solo para tipoDocumento=7 (compra, gasto o documento soporte). Entre 1 y 10 retenciones con id_tipo_retencion distinto. El Wrapper las agrega después de crear el documento y antes de transmitir un documento soporte.; Tipo: array; no admite null |
+| `retenciones[].id_tipo_retencion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `retenciones[].base` | No | Si se omite: total_impuestos para reteIVA y total_sin_impuestos para las demás.; Tipo: number; no admite null; mayor que: 0 |
+| `retenciones[].valor` | No | Si se omite, el Wrapper lo calcula con la tarifa vigente y lo redondea a 2 decimales.; Tipo: number; no admite null; mayor que: 0 |
+| `documento_soporte` | No | Opcional, solo para tipoDocumento=7 con un consecutivo de documento soporte electrónico de la sucursal.; Tipo: object; no admite null |
+| `documento_soporte.transmitir` | Sí | true transmite el documento soporte a la DIAN después de crear el documento y agregar las retenciones.; Tipo: boolean; no admite null |
 
 **Reglas del cuerpo**
 
@@ -5025,8 +5031,11 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 - type_match_producto=1 usa id_producto, 2 usa code como SKU y 3 usa code como código de barras.
 - emitir_electronicamente, bodega_destino e id_documento son opcionales y admiten enteros o null.
 - Para gasto (7), use type_match_producto=1, id_plan_cuentas en cada detalle e id_centro_costo en el documento. Para otros ingresos (6) con concepto, use type_match_producto=1 e id_plan_cuentas en cada detalle, sin identificadores de producto; incluya el cobro en lstPagos si corresponde.
-- Si el detalle usa id_plan_cuentas en lugar de un producto, debe incluir impuestos con un id_impuesto válido de su empresa, incluso si el concepto no causa impuesto. No use impuestos para representar retenciones: la operación no expone campos para registrarlas.
-- Para un documento soporte electrónico, no use el consecutivo de una compra ordinaria: la numeración DSC depende del consecutivo configurado para ese propósito. Esta llamada no transmite el DSC a la DIAN.
+- Si el detalle usa id_plan_cuentas en lugar de un producto, debe incluir impuestos con un id_impuesto válido de su empresa, incluso si el concepto no causa impuesto. No use impuestos para representar retenciones: envíelas en retenciones.
+- Para un documento soporte electrónico, no use el consecutivo de una compra ordinaria: la numeración DSC depende del consecutivo configurado para ese propósito (tipo_consecutivo=2 y es_factura_electronica=1 en facturacion-consecutivos-busquedas). Sin documento_soporte.transmitir=true esta llamada no transmite el DSC a la DIAN.
+- retenciones y documento_soporte son opcionales y solo se admiten con tipoDocumento=7. Si no se envían, la solicitud y la respuesta son idénticas a las de siempre.
+- Con retenciones o documento_soporte el Wrapper ejecuta en orden: crear el documento, agregar cada retención y, si transmitir=true, transmitir el documento soporte. Antes de crear valida que los tipos de retención estén activos y que el consecutivo sea de documento soporte de la sucursal.
+- Cálculo de cada retención sin valor: retefuente (tipo_retencion=1) porcentaje sobre total_sin_impuestos; reteIVA (2) porcentaje sobre total_impuestos; reteICA (3) y estampilla (4) por mil sobre total_sin_impuestos. Es el mismo cálculo de la aplicación web.
 - Esta operación no admite archivos adjuntos ni registra acuse, recibo o aceptación de una factura de proveedor.
 
 Los elementos de `objDetalle` admiten campos adicionales; los demás objetos conservan sus campos declarados.
@@ -5077,7 +5086,7 @@ Los elementos de `objDetalle` admiten campos adicionales; los demás objetos con
 }
 ```
 
-**Respuesta esperada:** Mensaje { type: integer, message: string, retorno: string, id_transacion: integer, url_interna?: string, url_externa?: string, factura_electronica?: object }.
+**Respuesta esperada:** Mensaje { type: integer, message: string, retorno: string, id_transacion: integer, url_interna?: string, url_externa?: string, factura_electronica?: object, retenciones?: RetencionAplicada[], documento_soporte?: { transmitir: boolean, estado: string, mensaje?: string }, proceso_completo?: boolean }; RetencionAplicada { id_tipo_retencion: integer, estado: string, id_detalle_retencion?: integer, valor_retencion?: number, base?: number, porcentaje?: number, mensaje?: string }.
 
 **Ejemplo de respuesta:**
 
@@ -5205,6 +5214,8 @@ El cliente entrega 12000 por una factura de 10000 y recibe 2000 de cambio. En es
 - No mezcle detalles de inventario y gasto en el mismo documento.
 - retorno es opaco y no debe analizarse.
 - Ante un timeout o un resultado de escritura desconocido, verifique si el documento quedó registrado antes de reintentar. Un error en la emisión electrónica no revierte por sí solo el documento creado.
+- Con retenciones o documento_soporte, type=1 confirma solo la creación del documento. Revise proceso_completo y el estado de cada paso: agregada, existente, rechazada, incierta u omitida para retenciones; transmitido, rechazado, incierto, omitido, ya_transmitido o en_proceso para documento_soporte. Un paso rechazado o incierto detiene los siguientes y nunca se transmite un documento soporte con retenciones pendientes.
+- Complete un proceso interrumpido con transacciones-retenciones-crear y documentos-soporte-emitir. Si repite la misma solicitud con el mismo codigo_unico, el ERP devuelve el documento existente y el Wrapper no duplica las retenciones de un tipo ya registrado.
 
 **Notas**
 
@@ -7380,6 +7391,212 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 - Los rangos de fecha incluyen ambos extremos y usan epoch-milliseconds.
 - Los filtros total y subtotal aceptan límites desde/hasta decimales.
 
+### `transacciones-retenciones-crear`: Agregar retención
+
+**Para qué sirve:** Agregar retención
+
+**Método:** `POST`.
+
+**Ruta:** `/api/v1/transacciones/{id_transacion}/retenciones`.
+
+**Tipo:** Mutación: confirma antes de ejecutarla y no reintentes automáticamente.
+
+**Encabezados del REST público**
+
+| Encabezado | Obligatorio | Uso |
+| --- | --- | --- |
+| `Content-Type` | Sí | Valor de referencia: `application/json` |
+| `X-Auth-Token-empresa` | Sí | Valor de referencia: `<empresa>` |
+| `X-Auth-Token-sucursal` | Sí | Valor de referencia: `<id-sucursal>` |
+| `X-Id-Empleado` | Sí | Valor de referencia: `<id-empleado>` |
+| `X-gtm` | Sí | Valor de referencia: `GMT-0500` |
+| `Authorization` | Sí | Valor de referencia: `Bearer <token>` |
+
+En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los argumentos. `confirmation` es un argumento MCP, nunca un campo del body REST.
+
+**Parámetros de ruta**
+
+| Dato | Obligatorio | Valores que acepta |
+| --- | --- | --- |
+| `id_transacion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+
+**Cuerpo:** obligatorio; object.
+
+**Campos del cuerpo**
+
+Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las reglas condicionales se indican debajo.
+
+| Dato | Obligatorio | Valores que acepta |
+| --- | --- | --- |
+| `id_tipo_retencion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `base` | No | Si se omite: total_impuestos para reteIVA y total_sin_impuestos para las demás.; Tipo: number; no admite null; mayor que: 0 |
+| `valor` | No | Si se omite, el Wrapper lo calcula con la tarifa vigente y lo redondea a 2 decimales.; Tipo: number; no admite null; mayor que: 0 |
+
+**Ejemplo de argumentos:**
+
+```json
+{
+  "id_transacion": "{{id_transacion}}",
+  "body": {
+    "id_tipo_retencion": 7
+  },
+  "confirmation": "confirm:transacciones-retenciones-crear"
+}
+```
+
+**Respuesta esperada:** Mensaje { type: integer, message: string, retorno: string, id_detalle_retencion: integer, valor_retencion: number, base: number, porcentaje: number }.
+
+**Ejemplo de respuesta:**
+
+```json
+{
+  "type": 1,
+  "message": "save",
+  "retorno": "3051",
+  "id_detalle_retencion": 3051,
+  "valor_retencion": 2500,
+  "base": 100000,
+  "porcentaje": 2.5
+}
+```
+
+**Errores y límites**
+
+- El ERP rechaza la retención si la transacción tiene notas crédito, está anulada o la retención supera el saldo.
+- No repita automáticamente una retención cuyo resultado no se pudo confirmar: consulte primero la transacción.
+
+**Notas**
+
+- La retención reduce total_neto y el saldo de la transacción y genera sus asientos contables.
+- Para un documento soporte electrónico agregue las retenciones antes de transmitirlo.
+
+### `transacciones-retenciones-anular`: Anular retención
+
+**Para qué sirve:** Anular retención
+
+**Método:** `POST`.
+
+**Ruta:** `/api/v1/transacciones/{id_transacion}/retenciones/{id_detalle_retencion}/anulacion`.
+
+**Tipo:** Mutación: confirma antes de ejecutarla y no reintentes automáticamente.
+
+**Encabezados del REST público**
+
+| Encabezado | Obligatorio | Uso |
+| --- | --- | --- |
+| `Content-Type` | Sí | Valor de referencia: `application/json` |
+| `X-Auth-Token-empresa` | Sí | Valor de referencia: `<empresa>` |
+| `X-Auth-Token-sucursal` | Sí | Valor de referencia: `<id-sucursal>` |
+| `X-Id-Empleado` | Sí | Valor de referencia: `<id-empleado>` |
+| `X-gtm` | Sí | Valor de referencia: `GMT-0500` |
+| `Authorization` | Sí | Valor de referencia: `Bearer <token>` |
+
+En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los argumentos. `confirmation` es un argumento MCP, nunca un campo del body REST.
+
+**Parámetros de ruta**
+
+| Dato | Obligatorio | Valores que acepta |
+| --- | --- | --- |
+| `id_transacion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+| `id_detalle_retencion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+
+**Cuerpo:** sin cuerpo.
+
+**Ejemplo de argumentos:**
+
+```json
+{
+  "id_transacion": "{{id_transacion}}",
+  "id_detalle_retencion": "{{id_detalle_retencion}}",
+  "confirmation": "confirm:transacciones-retenciones-anular"
+}
+```
+
+**Respuesta esperada:** ResultadoAnulacion.
+
+**Ejemplo de respuesta:**
+
+```json
+{
+  "success": true,
+  "status": "ANULADO"
+}
+```
+
+**Errores y límites**
+
+- La retención debe pertenecer a la transacción indicada en la ruta.
+- El ERP rechaza la anulación si la transacción tiene notas crédito.
+
+**Notas**
+
+- Devuelve el valor de la retención al total y al saldo de la transacción.
+- Si la retención ya estaba anulada responde YA_ESTABA_ANULADO sin cambiar nada.
+
+### `documentos-soporte-emitir`: Transmitir documento soporte electrónico
+
+**Para qué sirve:** Transmitir documento soporte electrónico
+
+**Método:** `POST`.
+
+**Ruta:** `/api/v1/transacciones/documentos-soporte/{id_transacion}/emision`.
+
+**Tipo:** Mutación: confirma antes de ejecutarla y no reintentes automáticamente.
+
+**Encabezados del REST público**
+
+| Encabezado | Obligatorio | Uso |
+| --- | --- | --- |
+| `Content-Type` | Sí | Valor de referencia: `application/json` |
+| `X-Auth-Token-empresa` | Sí | Valor de referencia: `<empresa>` |
+| `X-Auth-Token-sucursal` | Sí | Valor de referencia: `<id-sucursal>` |
+| `X-Id-Empleado` | Sí | Valor de referencia: `<id-empleado>` |
+| `X-gtm` | Sí | Valor de referencia: `GMT-0500` |
+| `Authorization` | Sí | Valor de referencia: `Bearer <token>` |
+
+En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los argumentos. `confirmation` es un argumento MCP, nunca un campo del body REST.
+
+**Parámetros de ruta**
+
+| Dato | Obligatorio | Valores que acepta |
+| --- | --- | --- |
+| `id_transacion` | Sí | Tipo: integer; no admite null; mínimo: 1 |
+
+**Cuerpo:** sin cuerpo.
+
+**Ejemplo de argumentos:**
+
+```json
+{
+  "id_transacion": "{{id_transacion}}",
+  "confirmation": "confirm:documentos-soporte-emitir"
+}
+```
+
+**Respuesta esperada:** tipoMensajes.
+
+**Ejemplo de respuesta:**
+
+```json
+{
+  "type": 1,
+  "message": "save",
+  "retorno": "ok"
+}
+```
+
+**Errores y límites**
+
+- Solo compras o gastos (tipoDocumento=7) activos de la sucursal, numerados con un consecutivo de documento soporte electrónico.
+- Si el documento soporte ya fue transmitido o está en cola, responde 409 sin volver a transmitirlo.
+- Un rechazo DIAN con type=0 no es éxito aunque message=save.
+- No se repite automáticamente una transmisión cuyo resultado no se pudo confirmar.
+
+**Notas**
+
+- Agregue las retenciones antes de transmitir: el documento transmitido no se corrige con esta ruta.
+- Use esta ruta para reintentar la transmisión de un documento creado con documentos-crear.
+
 ## Catálogo
 
 ### `catalogo-productos-busquedas`: Buscar productos del catálogo
@@ -7433,7 +7650,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 
 **Columnas permitidas**
 
-`id_producto`, `id_tipo_producto`, `nombre`, `sku`, `codigo_barras`, `nota`, `es_servicio`, `es_ingrediente`, `mostrar_tienda`, `vende_sin_existencia`, `maneja_lote`, `maneja_seriales`, `alias`, `metadata`, `id_producto_sucursal`, `id_sucursal`, `nombre_sucursal`, `ubicacion`, `es_activo`, `precio_venta`, `precio_compra`, `costo`, `costo_fijo`, `precio_venta_minimo`, `precio_venta_online`, `precio_promocion_sito`, `precio_promocion_online`, `descuento_maximo`, `existencias`, `stock_minimo`, `id_categoria`, `nombre_categoria`, `id_marca`, `nombre_marca`, `id_impuesto`, `nombre_impuesto`, `valor_impuesto`, `tipo_impuesto`, `clasificacion_tributaria`, `total_estampilla`, `total_impoconsumo`, `es_impuesto_saludable`, `impuesto_defecto_compra`, `impuesto_compra_suma_costo`, `id_impuesto_compra`, `nombre_impuesto_compra`, `valor_impuesto_compra`, `id_tipo_medida`, `nombre_medida`, `tipo_medida`, `id_imagen`, `ext1`, `ext2`, `url_imagen`, `url_imagen_400`, `invima`, `cum`, `cups`, `codigo_producto_dian`, `tiempo_preparacion`, `ncm`, `fecha_registro`, `cantidad_por_paquete_ads`, `cantidad_medida_paquete_ads`, `unidad_medida_paquete_ads`, `unidad_medida_paquete`, `equivalencia_compra`, `sku_proveedor`, `total_paquete`, `total_paquete_unidad`, `presentaciones_s`, `id_proveedor`, `nit_proveedor`, `nombre_proveedor`
+`id_producto`, `id_tipo_producto`, `nombre`, `sku`, `codigo_barras`, `codigos_barras_adicionales`, `nota`, `es_servicio`, `es_ingrediente`, `mostrar_tienda`, `vende_sin_existencia`, `maneja_lote`, `maneja_seriales`, `alias`, `metadata`, `id_producto_sucursal`, `id_sucursal`, `nombre_sucursal`, `ubicacion`, `es_activo`, `precio_venta`, `precio_compra`, `costo`, `costo_fijo`, `precio_venta_minimo`, `precio_venta_online`, `precio_promocion_sito`, `precio_promocion_online`, `descuento_maximo`, `existencias`, `stock_minimo`, `id_categoria`, `nombre_categoria`, `id_marca`, `nombre_marca`, `id_impuesto`, `nombre_impuesto`, `valor_impuesto`, `tipo_impuesto`, `clasificacion_tributaria`, `total_estampilla`, `total_impoconsumo`, `es_impuesto_saludable`, `impuesto_defecto_compra`, `impuesto_compra_suma_costo`, `id_impuesto_compra`, `nombre_impuesto_compra`, `valor_impuesto_compra`, `id_tipo_medida`, `nombre_medida`, `tipo_medida`, `id_imagen`, `ext1`, `ext2`, `url_imagen`, `url_imagen_400`, `invima`, `cum`, `cups`, `codigo_producto_dian`, `tiempo_preparacion`, `ncm`, `fecha_registro`, `cantidad_por_paquete_ads`, `cantidad_medida_paquete_ads`, `unidad_medida_paquete_ads`, `unidad_medida_paquete`, `equivalencia_compra`, `sku_proveedor`, `total_paquete`, `total_paquete_unidad`, `presentaciones_s`, `id_proveedor`, `nit_proveedor`, `nombre_proveedor`
 
 **Grupos permitidos**
 
@@ -7513,6 +7730,10 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
         "nombre": "Producto ejemplo",
         "sku": "SKU-001",
         "codigo_barras": "000000000001",
+        "codigos_barras_adicionales": [
+          "7702535032688",
+          "7702535011119"
+        ],
         "nota": "Descripción de ejemplo",
         "es_servicio": 0,
         "es_ingrediente": 0,
@@ -7713,6 +7934,7 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 - impuestos_compra refleja el formulario del ERP: impuesto_defecto_compra indica si se aplica impuesto por defecto al comprar el producto e impuesto_compra_suma_costo si se incorpora al costo en esa sucursal (1 sí, 0 no). Sin selección específica, id_impuesto_compra, nombre y porcentaje son null. Estas opciones no modifican el cálculo del precio de catálogo de Java; la tasa usada está en precios_final_compra.porcentaje_impuesto.
 - La compra usa su propio impuesto o el de venta si id_impuesto_compra es nulo. Con adicionales habilitados en la sucursal se aplican en compra y solo se trasladan a venta cuando la sucursal lo indica. Si impuestos.es_impuesto_saludable es 1, impuestos.impoconsumo es el porcentaje ICUI sobre la base e impuestos.estampilla es el IBUA fijo. Si es 0, ambos son importes fijos.
 - icui_porcentaje indica la tasa configurada; icui, ibua, impoconsumo y estampilla en cada grupo final son importes aplicados antes de redondear. Con redondeo activo se redondean por separado la base con impuesto y la suma de adicionales a unidades enteras. Usa precio_final como total.
+- producto.codigos_barras_adicionales devuelve una lista de textos en el orden registrado, sin espacios exteriores, vacíos ni duplicados. Conserva los ceros iniciales y devuelve [] si no hay códigos. También se puede solicitar en columnas. codigo_barras sigue siendo el código principal.
 - Solicita los grupos del catálogo en grupos. Por ejemplo: {"grupos":["producto","sucursal","configuracion_dinamica"]}.
 - configuracion_dinamica devuelve una lista de grupos y opciones de la sucursal, no texto JSON. Si la configuración está vacía, es nula o no es una lista JSON válida, devuelve []. Conserva el orden y los tipos originales; los límites de selección pueden ser números o cadenas.
 - En cada opción, precio es el valor configurado (puede ser 0) y precio_venta es el precio de catálogo del producto de la opción en esa sucursal. No se suman ni se sustituyen entre sí.
@@ -8940,6 +9162,115 @@ En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los ar
 **Notas**
 
 - Consulta de datos maestros por identificador; la respuesta es un arreglo.
+
+### `tributario-retenciones-busquedas`: Buscar tipos de retención
+
+**Para qué sirve:** Buscar tipos de retención
+
+**Método:** `POST`.
+
+**Ruta:** `/api/v1/tributario/retenciones/busquedas`.
+
+**Tipo:** Consulta.
+
+**Encabezados del REST público**
+
+| Encabezado | Obligatorio | Uso |
+| --- | --- | --- |
+| `Content-Type` | Sí | Valor de referencia: `application/json` |
+| `X-Auth-Token-empresa` | Sí | Valor de referencia: `<empresa>` |
+| `X-Auth-Token-sucursal` | Sí | Valor de referencia: `<id-sucursal>` |
+| `X-Id-Empleado` | Sí | Valor de referencia: `<id-empleado>` |
+| `X-gtm` | Sí | Valor de referencia: `GMT-0500` |
+| `Authorization` | Sí | Valor de referencia: `Bearer <token>` |
+
+En MCP, las credenciales pertenecen al contexto seguro de conexión, no a los argumentos. `confirmation` es un argumento MCP, nunca un campo del body REST.
+
+**Filtros disponibles**
+
+| Dato | Obligatorio | Valores que acepta |
+| --- | --- | --- |
+| `pagina` | No | Tipo: integer; no admite null; mínimo: 0; predeterminado: 0 |
+| `cantidad_registros` | No | Tipo: integer; no admite null; mínimo: 1; máximo: 1000; predeterminado: 30 |
+| `id_tipo_retencion` | No | Tipo: integer; no admite null; mínimo: 1 |
+| `tipo_retencion` | No | Tipo: integer; no admite null; valores: `1`, `2`, `3`, `4` |
+| `nombre` | No | Tipo: string; no admite null |
+| `es_activo` | No | Tipo: integer; no admite null; valores: `0`, `1`; predeterminado: 1 |
+
+**Cuerpo:** obligatorio; object.
+
+**Reglas del cuerpo**
+
+- Acepta {} como cuerpo para solicitar la proyección completa; no omitas el cuerpo.
+- Proyección sin selección: full.
+
+**Columnas permitidas**
+
+`id_tipo_retencion`, `tipo_retencion`, `nombre_retencion`, `descripcion`, `valor_retencion`, `es_activo`, `codigo_venta`, `codigo_compra`, `id_plan_cuentas_activo`, `id_plan_cuentas_pasivo`
+
+**Grupos permitidos**
+
+```json
+[
+  {
+    "key": "grupos",
+    "allowed": [
+      "retencion",
+      "codigos",
+      "contabilidad"
+    ]
+  }
+]
+```
+
+**Ejemplo de argumentos:**
+
+```json
+{
+  "pagina": 0,
+  "cantidad_registros": 30,
+  "body": {
+    "grupos": [
+      "retencion"
+    ]
+  }
+}
+```
+
+**Respuesta esperada:** { pagina: integer, cantidad: integer, retenciones: TipoRetencion[] }.
+
+**Ejemplo de respuesta:**
+
+```json
+{
+  "pagina": 0,
+  "cantidad": 1,
+  "retenciones": [
+    {
+      "retencion": {
+        "id_tipo_retencion": 7,
+        "tipo_retencion": 1,
+        "nombre": "Retefuente compras 2.5%",
+        "descripcion": "Compras generales",
+        "tarifa": 2.5,
+        "es_activo": 1
+      }
+    }
+  ]
+}
+```
+
+**Errores y límites**
+
+- es_activo debe ser 0 o 1.
+- tipo_retencion debe ser 1, 2, 3 o 4.
+- Los grupos o columnas deben ser no vacíos, únicos y limitarse al catálogo.
+
+**Notas**
+
+- tipo_retencion: 1 retefuente, 2 reteIVA, 3 reteICA y 4 estampilla.
+- tarifa (valor_retencion) es un porcentaje para retefuente y reteIVA, y un valor por mil para reteICA y estampilla.
+- Use id_tipo_retencion en retenciones de documentos-crear y en transacciones-retenciones-crear.
 
 ## Organización
 

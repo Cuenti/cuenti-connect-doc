@@ -716,9 +716,11 @@
       "cache": {
         "policy": "cache",
         "domain": "products",
-        "ttlSeconds": 120,
-        "activeCatalogPageTTLSeconds": 1200,
-        "activeCatalog200TTLSeconds": 360,
+        "ttlSeconds": 1800,
+        "productRefGroups": {
+          "inventory": ["inventario", "empaque", "presentaciones", "precios"],
+          "price_update": ["precios", "precios_final", "precios_final_compra", "presentaciones"]
+        },
         "tags": [
           "tenant:{empresa}:products",
           "tenant:{empresa}:branch:{id_sucursal}:products"
@@ -878,6 +880,7 @@
           "nombre",
           "sku",
           "codigo_barras",
+          "codigos_barras_adicionales",
           "nota",
           "es_servicio",
           "es_ingrediente",
@@ -1030,6 +1033,7 @@
                 "nombre": "Producto ejemplo",
                 "sku": "SKU-001",
                 "codigo_barras": "000000000001",
+                "codigos_barras_adicionales": ["7702535032688", "7702535011119"],
                 "nota": "Descripción de ejemplo",
                 "es_servicio": 0,
                 "es_ingrediente": 0,
@@ -1131,6 +1135,7 @@
         "impuestos_compra refleja el formulario del ERP: impuesto_defecto_compra indica si se aplica impuesto por defecto al comprar el producto e impuesto_compra_suma_costo si se incorpora al costo en esa sucursal (1 sí, 0 no). Sin selección específica, id_impuesto_compra, nombre y porcentaje son null. Estas opciones no modifican el cálculo del precio de catálogo de Java; la tasa usada está en precios_final_compra.porcentaje_impuesto.",
         "La compra usa su propio impuesto o el de venta si id_impuesto_compra es nulo. Con adicionales habilitados en la sucursal se aplican en compra y solo se trasladan a venta cuando la sucursal lo indica. Si impuestos.es_impuesto_saludable es 1, impuestos.impoconsumo es el porcentaje ICUI sobre la base e impuestos.estampilla es el IBUA fijo. Si es 0, ambos son importes fijos.",
         "icui_porcentaje indica la tasa configurada; icui, ibua, impoconsumo y estampilla en cada grupo final son importes aplicados antes de redondear. Con redondeo activo se redondean por separado la base con impuesto y la suma de adicionales a unidades enteras. Usa precio_final como total.",
+        "producto.codigos_barras_adicionales devuelve una lista de textos en el orden registrado, sin espacios exteriores, vacíos ni duplicados. Conserva los ceros iniciales y devuelve [] si no hay códigos. También se puede solicitar en columnas. codigo_barras sigue siendo el código principal.",
         "Solicita los grupos del catálogo en grupos. Por ejemplo: {\"grupos\":[\"producto\",\"sucursal\",\"configuracion_dinamica\"]}.",
         "configuracion_dinamica devuelve una lista de grupos y opciones de la sucursal, no texto JSON. Si la configuración está vacía, es nula o no es una lista JSON válida, devuelve []. Conserva el orden y los tipos originales; los límites de selección pueden ser números o cadenas.",
         "En cada opción, precio es el valor configurado (puede ser 0) y precio_venta es el precio de catálogo del producto de la opción en esa sucursal. No se suman ni se sustituyen entre sí.",
@@ -1746,7 +1751,7 @@
       "operation": "mutation",
       "cache": {"policy": "bypass", "domain": "inventory", "tags": []},
       "invalidates": [
-        {"domain": "products", "scope": "tenant", "tags": ["tenant:{empresa}:products"]},
+        {"domain": "products", "scope": "tenant", "productRefs": "lstProductoTraslado.idProducto", "tags": ["tenant:{empresa}:products"]},
         {"domain": "inventory", "scope": "tenant", "tags": ["tenant:{empresa}:inventory"]}
       ],
       "requiredHeaders": ["Content-Type", "Authorization", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm"],
@@ -5719,6 +5724,7 @@
       "invalidates": [
         {
           "domain": "products",
+          "productRefs": "id_producto",
           "scope": "tenant-and-branch",
           "tags": [
             "tenant:{empresa}:products",
@@ -5939,6 +5945,7 @@
         },
         {
           "domain": "products",
+          "productRefs": "objDetalle.id_producto",
           "scope": "tenant-and-branch",
           "tags": [
             "tenant:{empresa}:products",
@@ -6036,7 +6043,7 @@
             "type": "integer",
             "required": false,
             "nullable": true,
-            "description": "Para factura de venta (tipoDocumento=1), envíe 1 para solicitar la emisión en esta llamada o 0 para no solicitarla. No selecciona el consecutivo ni activa la transmisión de un documento soporte."
+            "description": "Para factura de venta (tipoDocumento=1), envíe 1 para solicitar la emisión en esta llamada o 0 para no solicitarla. No selecciona el consecutivo ni activa la transmisión de un documento soporte; para eso use documento_soporte.transmitir."
           },
           {
             "name": "nFactura",
@@ -6363,6 +6370,51 @@
                 "minimum": 0
               }
             ]
+          },
+          {
+            "name": "retenciones",
+            "type": "array",
+            "required": false,
+            "description": "Opcional, solo para tipoDocumento=7 (compra, gasto o documento soporte). Entre 1 y 10 retenciones con id_tipo_retencion distinto. El Wrapper las agrega después de crear el documento y antes de transmitir un documento soporte.",
+            "items": {
+              "type": "object",
+              "fields": [
+                {
+                  "name": "id_tipo_retencion",
+                  "type": "integer",
+                  "required": true,
+                  "minimum": 1
+                },
+                {
+                  "name": "base",
+                  "type": "number",
+                  "required": false,
+                  "exclusiveMinimum": 0,
+                  "notes": "Si se omite: total_impuestos para reteIVA y total_sin_impuestos para las demás."
+                },
+                {
+                  "name": "valor",
+                  "type": "number",
+                  "required": false,
+                  "exclusiveMinimum": 0,
+                  "notes": "Si se omite, el Wrapper lo calcula con la tarifa vigente y lo redondea a 2 decimales."
+                }
+              ]
+            }
+          },
+          {
+            "name": "documento_soporte",
+            "type": "object",
+            "required": false,
+            "description": "Opcional, solo para tipoDocumento=7 con un consecutivo de documento soporte electrónico de la sucursal.",
+            "fields": [
+              {
+                "name": "transmitir",
+                "type": "boolean",
+                "required": true,
+                "notes": "true transmite el documento soporte a la DIAN después de crear el documento y agregar las retenciones."
+              }
+            ]
           }
         ],
         "rules": [
@@ -6378,8 +6430,11 @@
           "type_match_producto=1 usa id_producto, 2 usa code como SKU y 3 usa code como código de barras.",
           "emitir_electronicamente, bodega_destino e id_documento son opcionales y admiten enteros o null.",
           "Para gasto (7), use type_match_producto=1, id_plan_cuentas en cada detalle e id_centro_costo en el documento. Para otros ingresos (6) con concepto, use type_match_producto=1 e id_plan_cuentas en cada detalle, sin identificadores de producto; incluya el cobro en lstPagos si corresponde.",
-          "Si el detalle usa id_plan_cuentas en lugar de un producto, debe incluir impuestos con un id_impuesto válido de su empresa, incluso si el concepto no causa impuesto. No use impuestos para representar retenciones: la operación no expone campos para registrarlas.",
-          "Para un documento soporte electrónico, no use el consecutivo de una compra ordinaria: la numeración DSC depende del consecutivo configurado para ese propósito. Esta llamada no transmite el DSC a la DIAN.",
+          "Si el detalle usa id_plan_cuentas en lugar de un producto, debe incluir impuestos con un id_impuesto válido de su empresa, incluso si el concepto no causa impuesto. No use impuestos para representar retenciones: envíelas en retenciones.",
+          "Para un documento soporte electrónico, no use el consecutivo de una compra ordinaria: la numeración DSC depende del consecutivo configurado para ese propósito (tipo_consecutivo=2 y es_factura_electronica=1 en facturacion-consecutivos-busquedas). Sin documento_soporte.transmitir=true esta llamada no transmite el DSC a la DIAN.",
+          "retenciones y documento_soporte son opcionales y solo se admiten con tipoDocumento=7. Si no se envían, la solicitud y la respuesta son idénticas a las de siempre.",
+          "Con retenciones o documento_soporte el Wrapper ejecuta en orden: crear el documento, agregar cada retención y, si transmitir=true, transmitir el documento soporte. Antes de crear valida que los tipos de retención estén activos y que el consecutivo sea de documento soporte de la sucursal.",
+          "Cálculo de cada retención sin valor: retefuente (tipo_retencion=1) porcentaje sobre total_sin_impuestos; reteIVA (2) porcentaje sobre total_impuestos; reteICA (3) y estampilla (4) por mil sobre total_sin_impuestos. Es el mismo cálculo de la aplicación web.",
           "Esta operación no admite archivos adjuntos ni registra acuse, recibo o aceptación de una factura de proveedor."
         ],
         "validation": {
@@ -6426,7 +6481,7 @@
       },
       "expectedCollection": null,
       "response": {
-        "shape": "Mensaje { type: integer, message: string, retorno: string, id_transacion: integer, url_interna?: string, url_externa?: string, factura_electronica?: object }",
+        "shape": "Mensaje { type: integer, message: string, retorno: string, id_transacion: integer, url_interna?: string, url_externa?: string, factura_electronica?: object, retenciones?: RetencionAplicada[], documento_soporte?: { transmitir: boolean, estado: string, mensaje?: string }, proceso_completo?: boolean }; RetencionAplicada { id_tipo_retencion: integer, estado: string, id_detalle_retencion?: integer, valor_retencion?: number, base?: number, porcentaje?: number, mensaje?: string }",
         "example": {
           "type": 1,
           "message": "guardar",
@@ -6524,7 +6579,9 @@
         "codigo_unico debe ser un string de 1 a 50 dígitos y conserva ceros iniciales.",
         "No mezcle detalles de inventario y gasto en el mismo documento.",
         "retorno es opaco y no debe analizarse.",
-        "Ante un timeout o un resultado de escritura desconocido, verifique si el documento quedó registrado antes de reintentar. Un error en la emisión electrónica no revierte por sí solo el documento creado."
+        "Ante un timeout o un resultado de escritura desconocido, verifique si el documento quedó registrado antes de reintentar. Un error en la emisión electrónica no revierte por sí solo el documento creado.",
+        "Con retenciones o documento_soporte, type=1 confirma solo la creación del documento. Revise proceso_completo y el estado de cada paso: agregada, existente, rechazada, incierta u omitida para retenciones; transmitido, rechazado, incierto, omitido, ya_transmitido o en_proceso para documento_soporte. Un paso rechazado o incierto detiene los siguientes y nunca se transmite un documento soporte con retenciones pendientes.",
+        "Complete un proceso interrumpido con transacciones-retenciones-crear y documentos-soporte-emitir. Si repite la misma solicitud con el mismo codigo_unico, el ERP devuelve el documento existente y el Wrapper no duplica las retenciones de un tipo ya registrado."
       ],
       "notes": [
         "lstPagos es obligatorio. Envíe [] para crédito sin pago inicial. En cada pago incluya id_banco, también en efectivo.",
@@ -8593,7 +8650,11 @@
       "notes": ["J4 solo actualiza los campos presentes. No modifica existencias ni imágenes en esta API."],
       "tryIt": {"enabled": false, "proxyOnly": true},
       "cost": {"tier": "high", "factors": ["Escritura en catálogo global y en la sucursal."]}
-    }
+    },
+    {"id": "buscarTiposRetencion", "projectionPolicy": "groups-or-empty", "title": "Buscar tipos de retención", "category": "Maestros", "method": "POST", "path": "/jServerj4ErpPro/com/j4ErpPro/server/adm/tipo_retenciones/consultarTipo_retenciones", "operation": "query", "cache": {"policy": "cache", "domain": "master-withholdings", "ttlSeconds": 1800, "tags": ["tenant:{empresa}:masters", "tenant:{empresa}:master-withholdings"]}, "invalidates": [], "requiredHeaders": ["Content-Type", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"], "params": {"path": [], "query": [{"name": "pagina", "type": "integer", "required": false, "default": 0, "minimum": 0}, {"name": "cantidad_registros", "type": "integer", "required": false, "default": 30, "minimum": 1, "maximum": 1000}, {"name": "id_tipo_retencion", "type": "integer", "required": false, "minimum": 1}, {"name": "tipo_retencion", "type": "integer", "required": false, "allowed": [1, 2, 3, 4]}, {"name": "nombre", "type": "string", "required": false, "match": "parcial"}, {"name": "es_activo", "type": "integer", "required": false, "default": 1, "allowed": [0, 1]}]}, "body": {"required": true, "type": "object", "emptyBodyAllowed": true, "emptyBodyProjection": "full", "recommendedProjection": "grupos", "compatibilityProjection": "columnas", "exclusiveKeys": ["columnas"], "columns": ["id_tipo_retencion", "tipo_retencion", "nombre_retencion", "descripcion", "valor_retencion", "es_activo", "codigo_venta", "codigo_compra", "id_plan_cuentas_activo", "id_plan_cuentas_pasivo"], "groups": [{"key": "grupos", "allowed": ["retencion", "codigos", "contabilidad"]}], "example": {"grupos": ["retencion"]}}, "expectedCollection": "retenciones", "response": {"shape": "{ pagina: integer, cantidad: integer, retenciones: TipoRetencion[] }", "example": {"pagina": 0, "cantidad": 1, "retenciones": [{"retencion": {"id_tipo_retencion": 7, "tipo_retencion": 1, "nombre": "Retefuente compras 2.5%", "descripcion": "Compras generales", "tarifa": 2.5, "es_activo": 1}}]}}, "presets": [{"id": "active", "title": "Retenciones activas", "query": {"pagina": 0, "cantidad_registros": 30}, "body": {"grupos": ["retencion"]}}], "errors": ["es_activo debe ser 0 o 1.", "tipo_retencion debe ser 1, 2, 3 o 4.", "Los grupos o columnas deben ser no vacíos, únicos y limitarse al catálogo."], "notes": ["tipo_retencion: 1 retefuente, 2 reteIVA, 3 reteICA y 4 estampilla.", "tarifa (valor_retencion) es un porcentaje para retefuente y reteIVA, y un valor por mil para reteICA y estampilla.", "Use id_tipo_retencion en retenciones de documentos-crear y en transacciones-retenciones-crear."], "tryIt": {"enabled": true, "proxyOnly": true, "query": {"pagina": 0, "cantidad_registros": 30}, "body": {"grupos": ["retencion"]}}, "cost": {"tier": "low", "factors": ["Proyección acotada de datos maestros."]}, "summary": "Consulta los tipos de retención configurados en la empresa (retefuente, reteIVA, reteICA y estampilla)."},
+    {"id": "agregarRetencionesBombonera", "title": "Agregar retención a una transacción", "category": "Transacciones y documentos", "method": "POST", "path": "/jServerj4ErpPro/com/j4ErpPro/server/transacion/agregarRetencionesBombonera", "operation": "mutation", "cache": {"policy": "bypass", "domain": "transactions", "tags": []}, "invalidates": [{"domain": "transactions", "scope": "tenant", "tags": ["tenant:{empresa}:transactions"]}, {"domain": "accounts-receivable", "scope": "tenant", "tags": ["tenant:{empresa}:accounts-receivable"]}, {"domain": "third-parties", "scope": "tenant", "tags": ["tenant:{empresa}:third-parties"]}, {"domain": "purchased-products", "scope": "tenant", "tags": ["tenant:{empresa}:purchased-products"]}, {"domain": "discounts", "scope": "tenant", "tags": ["tenant:{empresa}:discounts"]}, {"domain": "consolidated", "scope": "tenant", "tags": ["tenant:{empresa}:consolidated"]}], "requiredHeaders": ["Content-Type", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"], "params": {"path": [{"name": "id_transacion", "type": "integer", "required": true, "minimum": 1}], "query": []}, "body": {"type": "object", "required": true, "description": "Solo facturas de venta (tipoDocumento=1) o compras y gastos (tipoDocumento=7) activas de la sucursal del encabezado X-Auth-Token-sucursal. El tipo de retención debe estar activo y no estar ya aplicado y activo en la transacción. La fecha de la retención es la fecha del documento, por lo que queda en el mismo periodo. Cálculo sin valor: retefuente (1) porcentaje sobre total_sin_impuestos; reteIVA (2) porcentaje sobre total_impuestos; reteICA (3) y estampilla (4) por mil sobre total_sin_impuestos.", "fields": [{"name": "id_tipo_retencion", "type": "integer", "required": true, "minimum": 1}, {"name": "base", "type": "number", "required": false, "exclusiveMinimum": 0, "notes": "Si se omite: total_impuestos para reteIVA y total_sin_impuestos para las demás."}, {"name": "valor", "type": "number", "required": false, "exclusiveMinimum": 0, "notes": "Si se omite, el Wrapper lo calcula con la tarifa vigente y lo redondea a 2 decimales."}], "example": {"id_tipo_retencion": 7}}, "expectedCollection": null, "response": {"shape": "Mensaje { type: integer, message: string, retorno: string, id_detalle_retencion: integer, valor_retencion: number, base: number, porcentaje: number }", "successWhen": {"type": 1}, "example": {"type": 1, "message": "save", "retorno": "3051", "id_detalle_retencion": 3051, "valor_retencion": 2500, "base": 100000, "porcentaje": 2.5}, "upstreamExample": {"type": 1, "message": "save", "retorno": "3051"}}, "presets": [], "errors": ["El ERP rechaza la retención si la transacción tiene notas crédito, está anulada o la retención supera el saldo.", "No repita automáticamente una retención cuyo resultado no se pudo confirmar: consulte primero la transacción."], "notes": ["La retención reduce total_neto y el saldo de la transacción y genera sus asientos contables.", "Para un documento soporte electrónico agregue las retenciones antes de transmitirlo."], "tryIt": {"enabled": false, "proxyOnly": true}, "cost": {"tier": "critical", "factors": ["Modifica cartera y contabilidad de la transacción."]}},
+    {"id": "anularRetencionesBombonera", "title": "Anular retención de una transacción", "category": "Transacciones y documentos", "method": "GET", "path": "/jServerj4ErpPro/com/j4ErpPro/server/transacion/anularRetencionesBombonera/{id_detalle_retencion}/{id_transacion}", "operation": "mutation", "cache": {"policy": "bypass", "domain": "transactions", "tags": []}, "invalidates": [{"domain": "transactions", "scope": "tenant", "tags": ["tenant:{empresa}:transactions"]}, {"domain": "accounts-receivable", "scope": "tenant", "tags": ["tenant:{empresa}:accounts-receivable"]}, {"domain": "third-parties", "scope": "tenant", "tags": ["tenant:{empresa}:third-parties"]}, {"domain": "purchased-products", "scope": "tenant", "tags": ["tenant:{empresa}:purchased-products"]}, {"domain": "discounts", "scope": "tenant", "tags": ["tenant:{empresa}:discounts"]}, {"domain": "consolidated", "scope": "tenant", "tags": ["tenant:{empresa}:consolidated"]}], "requiredHeaders": ["Content-Type", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"], "params": {"path": [{"name": "id_transacion", "type": "integer", "required": true, "minimum": 1}, {"name": "id_detalle_retencion", "type": "integer", "required": true, "minimum": 1}], "query": []}, "body": {"type": "none", "required": false}, "expectedCollection": null, "response": {"shape": "ResultadoAnulacion", "example": {"success": true, "status": "ANULADO"}, "successWhen": {"type": 1}, "cancellation": {"completedStatus": "ANULADO", "alreadyCancelledErrorCode": "1020", "alreadyCancelledStatus": "YA_ESTABA_ANULADO"}, "upstreamExample": {"type": 1, "message": "save", "retorno": ""}}, "presets": [], "errors": ["La retención debe pertenecer a la transacción indicada en la ruta.", "El ERP rechaza la anulación si la transacción tiene notas crédito."], "notes": ["Devuelve el valor de la retención al total y al saldo de la transacción.", "Si la retención ya estaba anulada responde YA_ESTABA_ANULADO sin cambiar nada."], "tryIt": {"enabled": false, "proxyOnly": true}, "cost": {"tier": "critical", "factors": ["Reversión de retención, cartera y contabilidad."]}},
+    {"id": "generarFacturaElectronica", "title": "Transmitir documento soporte electrónico", "category": "Transacciones y documentos", "method": "GET", "path": "/jServerj4ErpPro/com/j4ErpPro/server/transacion/generarFacturaElectronica/{id_transacion}/true/true", "operation": "mutation", "cache": {"policy": "bypass", "domain": "transactions", "tags": []}, "invalidates": [{"domain": "transactions", "scope": "tenant", "tags": ["tenant:{empresa}:transactions"]}], "requiredHeaders": ["Content-Type", "X-Auth-Token-empresa", "X-Auth-Token-sucursal", "X-Id-Empleado", "X-gtm", "Authorization"], "params": {"path": [{"name": "id_transacion", "type": "integer", "required": true, "minimum": 1}], "query": []}, "body": {"type": "none", "required": false}, "expectedCollection": null, "response": {"shape": "tipoMensajes", "example": {"type": 1, "message": "save", "retorno": "ok"}, "successWhen": {"type": 1}}, "presets": [], "errors": ["Solo compras o gastos (tipoDocumento=7) activos de la sucursal, numerados con un consecutivo de documento soporte electrónico.", "Si el documento soporte ya fue transmitido o está en cola, responde 409 sin volver a transmitirlo.", "Un rechazo DIAN con type=0 no es éxito aunque message=save.", "No se repite automáticamente una transmisión cuyo resultado no se pudo confirmar."], "notes": ["Agregue las retenciones antes de transmitir: el documento transmitido no se corrige con esta ruta.", "Use esta ruta para reintentar la transmisión de un documento creado con documentos-crear."], "tryIt": {"enabled": false, "proxyOnly": true}, "cost": {"tier": "critical", "factors": ["Emisión electrónica ante DIAN"]}}
   ],
   "routes": [
     {
@@ -8641,6 +8702,18 @@
     },
     {
       "routeId": "ventas-facturas-busquedas",
+      "invoiceDependencies": {
+        "unrelated": ["quotation_create", "quotation_update", "remission_create", "remission_update"],
+        "payments": ["payment_create", "payment_update", "finanzas-abonos-crear", "finanzas-abonos-anular", "finanzas-comprobantes-caja-multiples-crear"],
+        "paymentIndependentGroups": ["codigos", "sucursal", "empleado", "vendedor", "impuestos", "moneda"]
+      },
+      "adaptiveCache": {
+        "confirmed": {"ttlSeconds": 180, "pages": {"100": 720}},
+        "partial": {"ttlSeconds": 360, "pages": {"100": 900}},
+        "activePages": {"100": 1200},
+        "ttlSeconds": 600,
+        "events": ["invoice_create", "invoice_update", "payment_create", "payment_update", "customer_update"]
+      },
       "category": "Transacciones y documentos",
       "method": "POST",
       "path": "/api/v1/transacciones/ventas/facturas/busquedas",
@@ -8685,6 +8758,7 @@
     },
     {
       "routeId": "ventas-compras-gastos-busquedas",
+      "adaptiveCache": {"ttlSeconds": 600, "events": ["purchase_create", "purchase_update", "payment_create", "payment_update", "customer_update"]},
       "datedReportTTLSeconds": 300,
       "category": "Transacciones y documentos",
       "method": "POST",
@@ -8699,6 +8773,7 @@
     },
     {
       "routeId": "ventas-remisiones-busquedas",
+      "adaptiveCache": {"ttlSeconds": 300, "events": ["remission_create", "remission_update", "customer_update"]},
       "datedReportTTLSeconds": 300,
       "category": "Transacciones y documentos",
       "method": "POST",
@@ -8787,6 +8862,7 @@
     },
     {
       "routeId": "operativas-pedidos-busquedas",
+      "adaptiveCache": {"ttlSeconds": 300, "events": ["order_create", "order_update", "product_update"]},
       "category": "Transacciones y documentos",
       "method": "POST",
       "path": "/api/v1/transacciones/operativas/pedidos/busquedas",
@@ -8800,6 +8876,7 @@
     },
     {
       "routeId": "operativas-cotizaciones-busquedas",
+      "adaptiveCache": {"ttlSeconds": 600, "events": ["quotation_create", "quotation_update", "product_update"]},
       "category": "Transacciones y documentos",
       "method": "POST",
       "path": "/api/v1/transacciones/operativas/cotizaciones/busquedas",
@@ -8850,6 +8927,10 @@
     },
     {
       "routeId": "catalogo-productos-busquedas",
+      "adaptiveCache": {
+        "ttlSeconds": 1800,
+        "events": ["product_update", "price_update", "inventory", "category_update"]
+      },
       "category": "Catálogo",
       "method": "POST",
       "path": "/api/v1/catalogo/productos/busquedas",
@@ -8858,6 +8939,7 @@
     },
     {
       "routeId": "catalogo-categorias-busquedas",
+      "adaptiveCache": {"ttlSeconds": 3600, "events": ["category_create", "category_update"]},
       "category": "Catálogo",
       "method": "POST",
       "path": "/api/v1/catalogo/categorias/busquedas",
@@ -8913,6 +8995,7 @@
     },
     {
       "routeId": "terceros-busquedas",
+      "adaptiveCache": {"ttlSeconds": 900, "events": ["customer_create", "customer_update"]},
       "category": "Terceros",
       "method": "POST",
       "path": "/api/v1/terceros/busquedas",
@@ -8964,6 +9047,7 @@
     },
     {
       "routeId": "finanzas-bancos-busquedas",
+      "adaptiveCache": {"ttlSeconds": 3600, "events": ["banks_create", "banks_update"]},
       "category": "Finanzas y cartera",
       "method": "POST",
       "path": "/api/v1/finanzas/bancos/busquedas",
@@ -8972,6 +9056,7 @@
     },
     {
       "routeId": "finanzas-medios-pago-busquedas",
+      "adaptiveCache": {"ttlSeconds": 3600, "events": ["payment_methods_create", "payment_methods_update"]},
       "category": "Finanzas y cartera",
       "method": "POST",
       "path": "/api/v1/finanzas/medios-pago/busquedas",
@@ -9104,6 +9189,7 @@
     },
     {
       "routeId": "facturacion-consecutivos-busquedas",
+      "adaptiveCache": {"ttlSeconds": 3600, "events": ["sequence_number_create", "sequence_number_update"]},
       "category": "Facturación",
       "method": "POST",
       "path": "/api/v1/facturacion/consecutivos/busquedas",
@@ -9185,6 +9271,10 @@
       "path": "/api/v1/catalogo/productos/{id_producto}",
       "contract": "guardarProducto",
       "translation": {"pathToBody": {"id_producto": "id_producto"}}
-    }
+    },
+    {"routeId": "tributario-retenciones-busquedas", "category": "Impuestos", "title": "Buscar tipos de retención", "method": "POST", "path": "/api/v1/tributario/retenciones/busquedas", "contract": "buscarTiposRetencion", "translation": {}},
+    {"routeId": "transacciones-retenciones-crear", "category": "Transacciones y documentos", "title": "Agregar retención", "method": "POST", "path": "/api/v1/transacciones/{id_transacion}/retenciones", "contract": "agregarRetencionesBombonera", "translation": {}},
+    {"routeId": "transacciones-retenciones-anular", "category": "Transacciones y documentos", "title": "Anular retención", "method": "POST", "path": "/api/v1/transacciones/{id_transacion}/retenciones/{id_detalle_retencion}/anulacion", "contract": "anularRetencionesBombonera", "translation": {}},
+    {"routeId": "documentos-soporte-emitir", "category": "Transacciones y documentos", "title": "Transmitir documento soporte electrónico", "method": "POST", "path": "/api/v1/transacciones/documentos-soporte/{id_transacion}/emision", "contract": "generarFacturaElectronica", "translation": {}}
   ]
 }
