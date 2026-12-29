@@ -608,6 +608,8 @@ const endpointFieldDescriptions: Record<string, Record<string, string>> = {
     nombre_cliente: 'Nombre o razón social del tercero.',
     propina:
       'Opcional: propina en dinero, no en porcentaje. Se suma al total; no la repita en objDetalle.',
+    direccion_entrega:
+      'Opcional: dirección donde se entrega el documento. Se guarda como contacto del cliente y no cambia su ficha; en objClienteMini.direccion envíe la dirección de la ficha.',
     objClienteMini: 'Datos mínimos obligatorios del tercero.',
     objDetalle: 'Líneas del documento; total es el total de cada línea.',
     cantidad: 'Cantidad de la línea.',

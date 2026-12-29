@@ -1,19 +1,5 @@
 {
   "schemaVersion": 1,
-  "privateAppRoutes": {
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/impuestos/consultarImpuestos/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/unidad/consultarUnidad/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/medios_pago/consultarMedioPagoCuenti/0": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/banco/consultarBancoCuenti/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/consecutivos/consultarConsecutivosVenta/1/0": 5,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/consecutivos/consultarConsecutivosVenta/1/1": 5,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/inv/categoria/consultarCategoria/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/clase_cliente/consultarClase_cliente/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/tipo_cliente/consultarTipo_cliente/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/inv/lista_precios/consultarLista_precios/1": 30,
-    "GET /jServerj4ErpPro/com/j4ErpPro/server/adm/cliente/consultarTiposIdentificacion/": 30,
-    "POST /jServerj4ErpPro/com/j4ErpPro/server/adm/cliente/buscarTercero": 5
-  },
   "service": {
     "id": "cuenti",
     "title": "Cuenti",
@@ -6133,6 +6119,15 @@
             "description": "Propina en dinero, no en porcentaje. Se suma al total del documento sin formar parte de los productos ni de sus impuestos. Si no se envía, no hay propina."
           },
           {
+            "name": "direccion_entrega",
+            "type": "string",
+            "required": false,
+            "nullable": false,
+            "maxLength": 250,
+            "pattern": "^[\\s\\S]{0,250}$",
+            "description": "Dirección donde se entrega este documento, hasta 250 caracteres. Solo para factura (1), pedido (4), cotización (5) y remisión (9). Se guarda como contacto del cliente y no cambia la dirección de su ficha. Si no se envía o está vacía, el documento queda sin dirección de entrega."
+          },
+          {
             "name": "objClienteMini",
             "type": "object",
             "required": true,
@@ -6432,6 +6427,7 @@
           "objDetalle.total es el total de la línea; Cuenti registra internamente el precio unitario.",
           "Pago completo: sume los totales de las líneas sin volver a multiplicarlos por cantidad. Si divide 100.00 en tres pagos, envíe 33.33, 33.33 y 33.34. Calcule el último pago como el total menos los anteriores.",
           "propina es opcional y se suma al total: con productos por 20000 y propina de 2000, el pago completo es 22000. No la envíe además como una línea de objDetalle.",
+          "direccion_entrega es opcional. Envíe en objClienteMini.direccion la dirección de la ficha del cliente: ese dato sí actualiza la ficha. Cuenti reutiliza el contacto activo del cliente que ya tenga la misma dirección o crea uno nuevo, y muestra esa dirección al imprimir la factura desde la aplicación. La factura electrónica conserva la dirección de la ficha.",
           "Cada pago se compara con el saldo pendiente. Si paga 99.99 sobre 100.00 puede quedar un saldo de 0.01. Si paga 100.01, el ERP puede rechazar el exceso. No cuente con un ajuste automático.",
           "La tolerancia para exceder el saldo es estricta: el exceso debe ser menor que 0.70 en Colombia con redondeo de totales activado, o menor que 0.007 fuera de Colombia o con el redondeo desactivado. Por eso un exceso de 0.01 no siempre se acepta.",
           "Para verificar el cobro, consulte POST /api/v1/transacciones/ventas/facturas/busquedas por id_transacion con el grupo totales y revise total_deuda, total_abono y saldo.",

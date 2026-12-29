@@ -4970,6 +4970,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `fecha_vencimiento` | No | Vencimiento del documento o de la obligación; no es el vencimiento de un lote.; Tipo: entero (milisegundos Unix); no admite null |
 | `id_centro_costo` | No | Tipo: integer; no admite null; mínimo: 1 |
 | `propina` | No | Propina en dinero, no en porcentaje. Se suma al total del documento sin formar parte de los productos ni de sus impuestos. Si no se envía, no hay propina.; Tipo: number; no admite null; mínimo: 0 |
+| `direccion_entrega` | No | Dirección donde se entrega este documento, hasta 250 caracteres. Solo para factura (1), pedido (4), cotización (5) y remisión (9). Se guarda como contacto del cliente y no cambia la dirección de su ficha. Si no se envía o está vacía, el documento queda sin dirección de entrega.; Tipo: string; no admite null; patrón: `^[\s\S]{0,250}$` |
 | `objClienteMini` | Sí | Tipo: object; no admite null |
 | `objClienteMini.id_cliente` | Sí | Tipo: integer; no admite null |
 | `objClienteMini.nombre_cliente` | Sí | Tipo: string; no admite null |
@@ -5026,6 +5027,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 - objDetalle.total es el total de la línea; Cuenti registra internamente el precio unitario.
 - Pago completo: sume los totales de las líneas sin volver a multiplicarlos por cantidad. Si divide 100.00 en tres pagos, envíe 33.33, 33.33 y 33.34. Calcule el último pago como el total menos los anteriores.
 - propina es opcional y se suma al total: con productos por 20000 y propina de 2000, el pago completo es 22000. No la envíe además como una línea de objDetalle.
+- direccion_entrega es opcional. Envíe en objClienteMini.direccion la dirección de la ficha del cliente: ese dato sí actualiza la ficha. Cuenti reutiliza el contacto activo del cliente que ya tenga la misma dirección o crea uno nuevo, y muestra esa dirección al imprimir la factura desde la aplicación. La factura electrónica conserva la dirección de la ficha.
 - Cada pago se compara con el saldo pendiente. Si paga 99.99 sobre 100.00 puede quedar un saldo de 0.01. Si paga 100.01, el ERP puede rechazar el exceso. No cuente con un ajuste automático.
 - La tolerancia para exceder el saldo es estricta: el exceso debe ser menor que 0.70 en Colombia con redondeo de totales activado, o menor que 0.007 fuera de Colombia o con el redondeo desactivado. Por eso un exceso de 0.01 no siempre se acepta.
 - Para verificar el cobro, consulte POST /api/v1/transacciones/ventas/facturas/busquedas por id_transacion con el grupo totales y revise total_deuda, total_abono y saldo.

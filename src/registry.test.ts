@@ -273,6 +273,9 @@ describe('canonical documentation registry', () => {
     expect(
       document?.bodyFields.find((field) => field.name === 'propina'),
     ).toMatchObject({ type: 'number', required: false, minimum: 0 });
+    expect(
+      document?.bodyFields.find((field) => field.name === 'direccion_entrega'),
+    ).toMatchObject({ type: 'string', required: false });
     expect(document?.bodyType).toBe('object');
     expect(details?.typeLabel).toBe('arreglo');
     expect(details?.minimumItems).toBe(1);
