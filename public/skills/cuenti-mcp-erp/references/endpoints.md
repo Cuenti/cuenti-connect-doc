@@ -4969,6 +4969,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 | `fecha_registro` | No | Tipo: entero (milisegundos Unix); no admite null |
 | `fecha_vencimiento` | No | Vencimiento del documento o de la obligación; no es el vencimiento de un lote.; Tipo: entero (milisegundos Unix); no admite null |
 | `id_centro_costo` | No | Tipo: integer; no admite null; mínimo: 1 |
+| `propina` | No | Propina en dinero, no en porcentaje. Se suma al total del documento sin formar parte de los productos ni de sus impuestos. Si no se envía, no hay propina.; Tipo: number; no admite null; mínimo: 0 |
 | `objClienteMini` | Sí | Tipo: object; no admite null |
 | `objClienteMini.id_cliente` | Sí | Tipo: integer; no admite null |
 | `objClienteMini.nombre_cliente` | Sí | Tipo: string; no admite null |
@@ -5024,6 +5025,7 @@ Los campos anidados obligatorios se exigen cuando se envía su objeto padre. Las
 - La orden de compra (23) es un documento separado. La API no publica un flujo de recepción con lotes y vencimientos ni de enlace de la compra (7) a la orden.
 - objDetalle.total es el total de la línea; Cuenti registra internamente el precio unitario.
 - Pago completo: sume los totales de las líneas sin volver a multiplicarlos por cantidad. Si divide 100.00 en tres pagos, envíe 33.33, 33.33 y 33.34. Calcule el último pago como el total menos los anteriores.
+- propina es opcional y se suma al total: con productos por 20000 y propina de 2000, el pago completo es 22000. No la envíe además como una línea de objDetalle.
 - Cada pago se compara con el saldo pendiente. Si paga 99.99 sobre 100.00 puede quedar un saldo de 0.01. Si paga 100.01, el ERP puede rechazar el exceso. No cuente con un ajuste automático.
 - La tolerancia para exceder el saldo es estricta: el exceso debe ser menor que 0.70 en Colombia con redondeo de totales activado, o menor que 0.007 fuera de Colombia o con el redondeo desactivado. Por eso un exceso de 0.01 no siempre se acepta.
 - Para verificar el cobro, consulte POST /api/v1/transacciones/ventas/facturas/busquedas por id_transacion con el grupo totales y revise total_deuda, total_abono y saldo.

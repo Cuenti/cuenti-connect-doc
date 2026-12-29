@@ -195,13 +195,20 @@ export const McpGuide = () => (
           </li>
         </ul>
         <p>
-          El registro de compras no incluye retenciones, recepción por lote,
-          enlace con una orden de compra, adjuntos PDF ni eventos DIAN de
-          facturas recibidas. En una factura de venta,{' '}
-          <code>emitir_electronicamente: 1</code> solicita la emisión en la
-          misma llamada; comprueba su resultado por separado en{' '}
-          <code>factura_electronica</code>. Crear un documento soporte no lo
-          transmite a la DIAN por esta operación.
+          En compras y documentos soporte, <code>documentos-crear</code> acepta{' '}
+          <code>retenciones</code> y, para transmitir a la DIAN un documento
+          soporte electrónico, <code>documento_soporte.transmitir: true</code>.
+          El registro no incluye recepción por lote, enlace con una orden de
+          compra, adjuntos PDF ni eventos DIAN de facturas recibidas. En una
+          factura de venta, <code>emitir_electronicamente: 1</code> solicita la
+          emisión en la misma llamada; comprueba su resultado por separado en{' '}
+          <code>factura_electronica</code>.
+        </p>
+        <p>
+          Para cobrar propina envía <code>propina</code> con el valor en dinero.
+          Se suma al total: productos por 20000 y propina de 2000 se pagan con
+          22000. No la agregues también como una línea de{' '}
+          <code>objDetalle</code>.
         </p>
         <h3>Crear una comanda con IA</h3>
         <p>

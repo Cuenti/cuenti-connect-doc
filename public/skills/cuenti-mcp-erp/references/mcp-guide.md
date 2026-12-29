@@ -52,8 +52,9 @@ En REST, `POST /api/v1/restaurante/comandas` recibe `{ "items": [...] }`, con `g
 ### Compra con factura del proveedor
 
 - En `documentos-crear` usa `tipoDocumento: 7`, `id_consecutivo: 1` y, para guardar el número de la factura del proveedor, `nFactura` (por ejemplo `"PROV-001"`). Para una compra ordinaria no uses el ID de FVCE ni de DSC: `1` corresponde a la compra sin consecutivo electrónico.
-- En factura de venta (`tipoDocumento: 1`), `emitir_electronicamente: 1` solicita la emisión en la misma llamada; `0` no la solicita. Comprueba `data.factura_electronica` por separado del resultado del registro. DSC usa su propio consecutivo; esta herramienta no transmite el documento soporte a la DIAN.
-- Para gasto usa `id_centro_costo` y líneas con `id_plan_cuentas` e `impuestos` con un ID válido, incluso con tarifa cero. `organizacion-centros-costo` permite consultar centros; no hay una consulta pública del plan de cuentas. No uses `impuestos` como sustituto de retenciones.
+- En factura de venta (`tipoDocumento: 1`), `emitir_electronicamente: 1` solicita la emisión en la misma llamada; `0` no la solicita. Comprueba `data.factura_electronica` por separado del resultado del registro. DSC usa su propio consecutivo; con `documento_soporte: { "transmitir": true }` se transmite a la DIAN después de crear el documento y agregar sus retenciones. Sin ese campo solo queda registrado.
+- `propina` es opcional, en dinero y no en porcentaje. Se suma al total: productos por 20000 y propina de 2000 se pagan con 22000. No la agregues también como una línea de `objDetalle`.
+- Para gasto usa `id_centro_costo` y líneas con `id_plan_cuentas` e `impuestos` con un ID válido, incluso con tarifa cero. `organizacion-centros-costo` permite consultar centros; no hay una consulta pública del plan de cuentas. Para retenciones de compra o DSC usa `retenciones` con `id_tipo_retencion`, no `impuestos`.
 - `id_documento` permite referenciar, por ejemplo, un pedido al crear una factura de venta; no copia el pedido ni enlaza una compra a una orden. `fecha_vencimiento` de la compra es del documento, no de un lote.
 - Para devolver mercancía de una compra usa `transacciones-notas-crear` con `es_nota_credito: 0` (nota débito interna), el `id_transacion` de la compra y las líneas originales en `objDetalleNota` con las cantidades devueltas. No emite una nota electrónica en nombre del proveedor.
 
@@ -78,7 +79,7 @@ Un error de validación de entrada no llega al ERP. Un timeout o un resultado de
 
 ### Límites
 
-- El contrato no ofrece retenciones para compras/DSC ni pagos individuales o agrupados, adjuntos PDF, eventos DIAN de facturas recibidas ni recepción por lote con vencimiento. No presupongas que el registro de un documento cubre esos pasos.
+- El contrato no ofrece retenciones en pagos individuales o agrupados, adjuntos PDF, eventos DIAN de facturas recibidas ni recepción por lote con vencimiento. No presupongas que el registro de un documento cubre esos pasos.
 - Se puede distinguir al empleado de la integración usando un empleado ERP dedicado y sus credenciales autorizadas. `X-Id-Empleado` y `id_empleado` identifican al empleado local, no al usuario del portal. No se crea el usuario desde el MCP. Para pruebas de escritura, usa una empresa separada y credenciales autorizadas; los ejemplos no son credenciales de pruebas.
 - El REST de crear, listar y anular anticipos, anular abonos y consultar centros de costo usa `{success,data,error,request_id}`. En error, `data=null` y `error={code,message,retryable,field?}`. Las demás operaciones conservan su formato.
 - Para anular un documento usa `documentos-anular`, con `id_documento` de `vent_documento` y empleado local. Es una mutación sin cuerpo: el REST público usa POST y responde `ANULADO` o `YA_ESTABA_ANULADO`, no el JSON Java original. No uses la anulación de transacciones para un pedido.

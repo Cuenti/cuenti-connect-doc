@@ -606,6 +606,8 @@ const endpointFieldDescriptions: Record<string, Record<string, string>> = {
     id_empleado: 'Empleado que registra el documento.',
     id_cliente: 'Tercero asociado al documento.',
     nombre_cliente: 'Nombre o razón social del tercero.',
+    propina:
+      'Opcional: propina en dinero, no en porcentaje. Se suma al total; no la repita en objDetalle.',
     objClienteMini: 'Datos mínimos obligatorios del tercero.',
     objDetalle: 'Líneas del documento; total es el total de cada línea.',
     cantidad: 'Cantidad de la línea.',
